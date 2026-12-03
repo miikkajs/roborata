@@ -768,6 +768,7 @@ h1:focus, .hint:focus { outline: none; }
 @keyframes robot-wob { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-12deg); } 70% { transform: rotate(10deg); } }
 @keyframes robot-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
 @keyframes robot-pick { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes robot-ring-pick { 0%, 100% { stroke-width: 2.2px; } 50% { stroke-width: 6px; } }
 @keyframes robot-spin { to { transform: rotate(360deg); } }
 @keyframes robot-hover { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 
@@ -776,6 +777,9 @@ h1:focus, .hint:focus { outline: none; }
 .robot-art.is-moving .robot-bob { animation: robot-nudge var(--step-ms, 315ms) ease-in-out; }
 .robot-art[data-model="pallero"].is-moving .robot-wob { animation: robot-wob var(--step-ms, 315ms) ease-in-out; }
 .robot-art.is-picking .robot-pulse { animation: robot-pick 0.6s ease-in-out; }
+/* Yksisilmä's white ring would fade into the white body: its outline
+ * thickens once instead. */
+.robot-art.is-picking .robot-pulse--ring { animation: robot-ring-pick 0.6s ease-in-out; }
 .robot-art.is-flying .robot-spin { animation: robot-spin 0.35s linear infinite; }
 .robot-art.is-flying .robot-hover { animation: robot-hover 1.1s ease-in-out infinite; }
 .robot-blinks .robot-blink { animation: robot-blink 5s ease-in-out infinite; }
@@ -7183,15 +7187,15 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       ],
     ],
 
-    // One large camera eye with a coloured ring.
-    yksisilma: [].concat(wheels(21.5, -4, 8, 24, false), [
+    // One large camera eye with a white ring and coloured wheels.
+    yksisilma: [].concat(wheels(21.5, -4, 8, 24, true), [
       [
         "g",
         { class: "robot-bob" },
         [].concat(
           [
             ["rect", { class: "robot-shell", x: -20, y: -22, width: 40, height: 43, rx: 16, "stroke-width": 2.5 }],
-            ["circle", { class: "robot-accent robot-pulse", cx: 0, cy: -6, r: 11.5, "stroke-width": 2.2 }],
+            ["circle", { class: "robot-shell robot-pulse robot-pulse--ring", cx: 0, cy: -6, r: 11.5, "stroke-width": 2.2 }],
             [
               "g",
               { transform: "translate(0,-6)" },
