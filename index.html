@@ -14,8 +14,9 @@
  * code, dictionary); it becomes two columns and then one column on narrower
  * screens.
  * Colour: navy band, dark brick walls around a light green path, blue palette
- * tray, navy code slab, yellow dictionary, orange for the robot and the main
- * action, green for success. Every colour comes from the tokens below.
+ * tray, navy code slab, yellow dictionary, white robots with an accent in
+ * the chosen colour, orange for the main action, green for success. Every
+ * colour comes from the tokens below.
  * Type: text a pupil reads is at least 16px; small uppercase labels and code
  * line numbers are at least 14px.
  */
@@ -95,9 +96,13 @@
   --robot-pink-edge: #6e1048;
   --robot-teal: #0b7f8a;
   --robot-teal-edge: #04454b;
-  --robot-track: #17223b;
-  --robot-eye: #ffffff;
-  --robot-pupil: #17223b;
+  /* The robot's white body and dark outline are the same in both themes,
+   * so the outline never turns light (test/robot.test.js checks it against
+   * --floor). */
+  --robot-shell: #ffffff;
+  --robot-ink: #17223b;
+  --robot-dot: #c3cde0;
+  --robot-tread-pale: #8fa0c8;
   --world-1: #2f6fd6;
   --world-2: #c2410c;
   --world-3: #7c3aed;
@@ -191,9 +196,13 @@
     --robot-pink-edge: #5c0f3c;
     --robot-teal: #08707a;
     --robot-teal-edge: #033c42;
-    --robot-track: #1b2440;
-    --robot-eye: #ffffff;
-    --robot-pupil: #10151f;
+    /* The robot's white body and dark outline are the same in both themes,
+     * so the outline never turns light (test/robot.test.js checks it against
+     * --floor). */
+    --robot-shell: #ffffff;
+    --robot-ink: #17223b;
+    --robot-dot: #c3cde0;
+    --robot-tread-pale: #8fa0c8;
     --world-1: #2f6fd6;
     --world-2: #c2410c;
     --world-3: #7c3aed;
@@ -278,9 +287,13 @@
   --robot-pink-edge: #5c0f3c;
   --robot-teal: #08707a;
   --robot-teal-edge: #033c42;
-  --robot-track: #1b2440;
-  --robot-eye: #ffffff;
-  --robot-pupil: #10151f;
+  /* The robot's white body and dark outline are the same in both themes,
+   * so the outline never turns light (test/robot.test.js checks it against
+   * --floor). */
+  --robot-shell: #ffffff;
+  --robot-ink: #17223b;
+  --robot-dot: #c3cde0;
+  --robot-tread-pale: #8fa0c8;
   --world-1: #2f6fd6;
   --world-2: #c2410c;
   --world-3: #7c3aed;
@@ -413,7 +426,6 @@ h1:focus, .hint:focus { outline: none; }
 .band :focus-visible { outline-color: var(--band-focus); }
 .band .eyebrow { color: var(--band-accent); }
 .band .star:not(.is-earned) { color: var(--band-star-off); }
-.band .robot-track { fill: var(--band-muted); }
 
 /* ---------- buttons ---------- */
 
@@ -506,7 +518,6 @@ h1:focus, .hint:focus { outline: none; }
 .map-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 20px 20px; }
 .brand { display: flex; align-items: center; gap: 14px; }
 .brand h1 { font-size: clamp(2.5rem, 6vw, 3.5rem); font-weight: 800; letter-spacing: -0.02em; }
-.brand-robot { flex: none; transform: rotate(90deg); }
 .lead { font-size: 1.1875rem; color: var(--band-muted); max-width: 54ch; }
 .map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .map-total { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 800; font-size: 1.25rem; }
@@ -595,7 +606,7 @@ h1:focus, .hint:focus { outline: none; }
 .robot-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); }
 .robot-panel-title { font-size: 1.375rem; font-weight: 800; }
 .robot-panel-top { display: flex; align-items: center; gap: 14px; }
-.robot-panel-picture { flex: none; transform: rotate(90deg); }
+.robot-panel-who { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .robot-panel-sub { font-size: 1.0625rem; font-weight: 800; }
 .color-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .color-choice {
@@ -722,14 +733,57 @@ h1:focus, .hint:focus { outline: none; }
 .board-svg.is-instant .robot,
 .board-svg.is-instant .robot-heading,
 .board-svg.is-instant .board-star { transition: none; }
-.robot-track { fill: var(--robot-track); }
-/* On a card (map robot panel, diploma) the tracks take the text colour, so in
- * the dark theme they stay visible instead of reading as a dark box. */
-.robot-panel-picture .robot-track, .diploma-robot .robot-track { fill: var(--ink); }
-.robot-body { fill: var(--robot); stroke: var(--robot-edge); stroke-width: 2.5; stroke-linejoin: round; }
-.robot-eye { fill: var(--robot-eye); }
-.robot-pupil { fill: var(--robot-pupil); }
-.robot-mouth { fill: var(--robot-edge); }
+/*
+ * The robot drawings (ui-robots.js): classes, never colours, in the markup.
+ * The outline is --robot-ink in every theme; the accent is the chosen colour.
+ */
+.robot-art { color: var(--robot); }
+.robot-shell { fill: var(--robot-shell); stroke: var(--robot-ink); }
+.robot-accent { fill: currentColor; stroke: var(--robot-ink); }
+.robot-ink { fill: var(--robot-ink); }
+.robot-line { fill: none; stroke: var(--robot-ink); }
+.robot-light { fill: var(--robot-shell); }
+.robot-light-line { fill: none; stroke: var(--robot-shell); }
+.robot-cheek { fill: currentColor; opacity: 0.55; }
+.robot-dot { fill: var(--robot-dot); }
+.robot-shadow { fill: var(--robot-ink); opacity: 0.16; }
+.robot-tread { fill: none; }
+.robot-tread--soft { stroke: rgba(23, 34, 59, 0.45); }
+.robot-tread--pale { stroke: var(--robot-tread-pale); }
+.robot-picture { display: block; flex: none; }
+/* A light tile under the robot wherever the background is dark (the band,
+ * dark cards): the same floor as on the board, in both themes. */
+.robot-plate { flex: none; display: inline-grid; place-items: center; padding: 4px; border-radius: 16px; background: var(--floor); border: 2px solid var(--floor-line); }
+
+/*
+ * Motion of the robot. Board (ui-board.js): one move animation per move
+ * step (is-moving, is-turning), one light pulse per picked star
+ * (is-picking), the flying robot hovers during a run (is-flying). The eyes
+ * blink about every 5 s (robot-blinks: board and robot panel). Start
+ * screen: only the chosen card moves (is-showing). blink, wob and spin turn
+ * around the origin of their translate wrappers: no transform-box here.
+ */
+@keyframes robot-tread { to { stroke-dashoffset: -12; } }
+@keyframes robot-nudge { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-1.6px); } }
+@keyframes robot-wob { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-12deg); } 70% { transform: rotate(10deg); } }
+@keyframes robot-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes robot-pick { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes robot-spin { to { transform: rotate(360deg); } }
+@keyframes robot-hover { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+.robot-art.is-moving .robot-tread,
+.robot-art.is-turning .robot-tread { animation: robot-tread var(--step-ms, 315ms) linear; }
+.robot-art.is-moving .robot-bob { animation: robot-nudge var(--step-ms, 315ms) ease-in-out; }
+.robot-art[data-model="pallero"].is-moving .robot-wob { animation: robot-wob var(--step-ms, 315ms) ease-in-out; }
+.robot-art.is-picking .robot-pulse { animation: robot-pick 0.6s ease-in-out; }
+.robot-art.is-flying .robot-spin { animation: robot-spin 0.35s linear infinite; }
+.robot-art.is-flying .robot-hover { animation: robot-hover 1.1s ease-in-out infinite; }
+.robot-blinks .robot-blink { animation: robot-blink 5s ease-in-out infinite; }
+.robot-picture.is-showing .robot-tread { animation: robot-tread 0.9s linear infinite; }
+.robot-picture.is-showing .robot-bob { animation: robot-nudge 1.2s ease-in-out infinite; }
+.robot-picture.is-showing [data-model="pallero"] .robot-wob { animation: robot-wob 2.4s ease-in-out infinite; }
+.robot-picture.is-showing .robot-spin { animation: robot-spin 0.6s linear infinite; }
+.robot-picture.is-showing .robot-hover { animation: robot-hover 1.6s ease-in-out infinite; }
 .robot-impact { opacity: 0; }
 .robot-impact line { stroke: var(--star); stroke-width: 4.5; stroke-linecap: round; }
 .robot-cue { opacity: 0; transition: opacity 0.15s ease; }
@@ -1355,6 +1409,41 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   .is-read-only .cblock-foot { height: 7px; }
 }
 
+/* ---------- start screen: choose a robot (ui-setup.js) ---------- */
+
+.setup-screen { display: flex; flex-direction: column; flex: 1 1 auto; }
+.setup-bar { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 16px; }
+.setup-app { font-family: var(--display); font-size: 1.375rem; font-weight: 800; }
+.setup-body { flex: 1 1 auto; display: flex; justify-content: center; padding: 16px 20px 20px; }
+.setup { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 920px; }
+.setup-head { display: flex; flex-direction: column; gap: 2px; }
+.setup-title { font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 800; letter-spacing: -0.01em; }
+.setup-lead { font-size: 1.125rem; color: var(--muted); }
+.setup-form { display: flex; flex-direction: column; gap: 14px; }
+.setup-robots { min-width: 0; margin: 0; padding: 0; border: 0; }
+.setup-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.setup-card { position: relative; display: block; height: 100%; cursor: pointer; }
+/* The radio stays focusable and keeps the arrow keys; the card shows it. */
+.setup-radio { position: absolute; top: 8px; left: 8px; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.setup-face { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; padding: 12px 8px; border: 2px solid var(--line-strong); border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 var(--line-strong); }
+.setup-card:hover .setup-face { border-color: var(--ink); }
+.setup-radio:checked + .setup-face { padding: 10px 6px; border: 4px solid var(--signal-deep); background: var(--signal-soft); box-shadow: 0 3px 0 var(--signal-deep); }
+.setup-radio:focus-visible + .setup-face { outline: 3px solid var(--focus); outline-offset: 3px; }
+.setup-card-name { font-family: var(--display); font-size: 1.25rem; font-weight: 800; text-align: center; }
+.setup-name { display: grid; gap: 4px; max-width: 440px; }
+.setup-name-label { font-size: 1.125rem; font-weight: 800; }
+.setup-name-input { min-height: 48px; }
+.setup-hint { color: var(--muted); }
+.setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.btn--setup { min-height: 52px; padding: 0 22px; font-size: 1.125rem; }
+.setup-note { font-weight: 700; color: var(--signal-text); }
+.setup-note:empty { display: none; }
+.setup-later { color: var(--muted); }
+@media (max-width: 640px) {
+  .setup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .setup-body { padding: 12px 14px 18px; }
+}
+
 /* ---------- diploma ---------- */
 
 .diploma-screen { display: flex; flex-direction: column; flex: 1 1 auto; }
@@ -1430,6 +1519,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     animation-delay: 0ms !important;
   }
   .is-crashing .robot-fx { animation: none; }
+  /* The robot's own motion is left out: an infinite animation at 0.01ms
+   * would flicker. */
+  .robot-tread, .robot-bob, .robot-wob, .robot-blink, .robot-pulse, .robot-spin, .robot-hover { animation: none !important; }
   .is-crashing .robot-impact { animation: robot-impact 0.9s linear both; animation-duration: 0.9s !important; }
 }
 </style>
@@ -4377,11 +4469,14 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *       }
  *     },
  *     swapCounter: number,        level completions counted for the driver swap
- *     robot: { name: string | null, color: string | null }
- *                                 the name the pupils gave the robot and its
- *                                 colour key (ui.model.ROBOT_COLORS); the
+ *     robot: { name: string | null, color: string | null, model: string | null }
+ *                                 the name the pupils gave the robot, its
+ *                                 colour key (ui.model.ROBOT_COLORS; the
  *                                 model falls back to the default colour for
- *                                 an unknown or locked key
+ *                                 an unknown or locked key) and the robot
+ *                                 they chose (ROBOT_MODELS, ui-robots.js);
+ *                                 any other value and data saved before
+ *                                 this field existed read as null
  *     settings: { sound: boolean }
  *                                 sound effects on (default) or off; data
  *                                 saved before this field existed reads as on
@@ -4405,13 +4500,19 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const MAX_STARS = 3;
   const SWAP_EVERY = 2;
   const MAX_TEXT = 4000;
+  // The four robots of the start screen (ui-robots.js draws them).
+  const ROBOT_MODELS = Object.freeze(["pallero", "ruutunaama", "propelli", "yksisilma"]);
+
+  function robotModel(value) {
+    return typeof value === "string" && ROBOT_MODELS.indexOf(value) !== -1 ? value : null;
+  }
 
   function emptyData() {
     return {
       version: VERSION,
       levels: {},
       swapCounter: 0,
-      robot: { name: null, color: null },
+      robot: { name: null, color: null, model: null },
       settings: { sound: true },
     };
   }
@@ -4454,6 +4555,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     if (raw.robot && typeof raw.robot === "object") {
       data.robot.name = typeof raw.robot.name === "string" ? raw.robot.name : null;
       data.robot.color = typeof raw.robot.color === "string" ? raw.robot.color : null;
+      data.robot.model = robotModel(raw.robot.model);
     }
 
     if (raw.settings && typeof raw.settings === "object") {
@@ -4571,13 +4673,14 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       },
 
       getRobot() {
-        return { name: data.robot.name, color: data.robot.color };
+        return { name: data.robot.name, color: data.robot.color, model: data.robot.model };
       },
 
       setRobot(robot) {
         const next = robot || {};
         if (typeof next.name === "string" || next.name === null) data.robot.name = next.name;
         if (typeof next.color === "string" || next.color === null) data.robot.color = next.color;
+        if (next.model !== undefined) data.robot.model = robotModel(next.model);
         persist();
       },
 
@@ -4615,7 +4718,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     };
   }
 
-  const api = { KEY, VERSION, SWAP_EVERY, MAX_TEXT, create, browserStorage };
+  const api = { KEY, VERSION, SWAP_EVERY, MAX_TEXT, ROBOT_MODELS, robotModel, create, browserStorage };
 
   RoboRata.storage = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -5081,9 +5184,37 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       hintApplied: "Vinkin rivit ovat nyt koodissa.",
     },
 
+    // The start screen: the pair chooses a robot and names it.
+    setup: {
+      title: "Valitse robotti",
+      lead: "Valitse robotti ja keksi sille nimi.",
+      robotsLabel: "Robotit",
+      nameLabel: "Robotin nimi",
+      nameHint: "Älä kirjoita omaa nimeäsi.",
+      later: "Voit vaihtaa robotin ja nimen myöhemmin.",
+      start: "Aloita peli",
+      save: "Tallenna robotti",
+      back: "Kartta",
+      backLabel: "Takaisin karttaan ilman muutoksia",
+      needModel: "Valitse ensin robotti.",
+      needName: "Kirjoita ensin robotille nimi.",
+    },
+
+    // The four robots (ui-robots.js), by their ids.
+    robots: {
+      pallero: "Pallero",
+      ruutunaama: "Ruutunaama",
+      propelli: "Propelli",
+      yksisilma: "Yksisilmä",
+    },
+
     // The robot panel on the map: name and colour.
     robot: {
       title: "Robotti",
+      change: "Vaihda robotti",
+      pictureLabel(modelName) {
+        return "Robotti " + modelName;
+      },
       colorsTitle: "Robotin väri",
       colorNames: {
         orange: "oranssi",
@@ -6714,30 +6845,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return node;
   }
 
-  // The robot of the board, drawn facing right: the logo on the map and the
-  // picture on the diploma.
-  function robotLogo(size, className) {
-    return svg(
-      "svg",
-      {
-        class: "brand-robot" + (className ? " " + className : ""),
-        viewBox: "-30 -32 60 60",
-        width: size || 56,
-        height: size || 56,
-        "aria-hidden": "true",
-        focusable: "false",
-      },
-      svg("rect", { class: "robot-track", x: -25, y: -14, width: 10, height: 36, rx: 4 }),
-      svg("rect", { class: "robot-track", x: 15, y: -14, width: 10, height: 36, rx: 4 }),
-      svg("path", { class: "robot-body", d: "M0,-27 L18,-7 L18,13 Q18,21 10,21 L-10,21 Q-18,21 -18,13 L-18,-7 Z" }),
-      svg("circle", { class: "robot-eye", cx: -7.5, cy: -1, r: 5.5 }),
-      svg("circle", { class: "robot-eye", cx: 7.5, cy: -1, r: 5.5 }),
-      svg("circle", { class: "robot-pupil", cx: -7.5, cy: -3, r: 2.4 }),
-      svg("circle", { class: "robot-pupil", cx: 7.5, cy: -3, r: 2.4 }),
-      svg("rect", { class: "robot-mouth", x: -7, y: 10, width: 14, height: 4, rx: 2 })
-    );
-  }
-
   // Three stars with "count" of them earned.
   function starRow(count, className) {
     const row = el("span", {
@@ -6852,7 +6959,333 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return { close, element: box };
   }
 
-  ui.dom = { el, svg, clear, icon, starRow, starPoints, revealWithin, openDialog, robotLogo };
+  ui.dom = { el, svg, clear, icon, starRow, starPoints, revealWithin, openDialog };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/*
+ * RoboRata robots: the four robots the pupils choose from, as data, and the
+ * one helper that draws them everywhere (board, map, robot panel, diploma,
+ * start screen).
+ *
+ *   ui.robots.MODELS              [{ id, shapes }] in the order of the cards;
+ *                                 ids are storage.ROBOT_MODELS
+ *   ui.robots.DEFAULT_MODEL       "pallero", drawn when no model is stored
+ *   ui.robots.modelOf(id)         the model, or the default for an unknown id
+ *   ui.robots.draw(id)            the SVG nodes of a robot (for the board)
+ *   ui.robots.picture(id, opts)   a whole <svg> with the robot upright:
+ *       opts.size (px), opts.className, opts.label (role="img" with this
+ *       name; without it the picture is decorative), opts.plate (wrapped in
+ *       a light tile for dark surfaces), opts.blink (idle blink), opts.show
+ *       (the gentle motion of the chosen card on the start screen)
+ *   ui.robots.needsSetup(robot)   true when the start screen must come first:
+ *                                 no stored model or an empty name
+ *   ui.robots.setupProblem(model, name)  what a submit still needs:
+ *                                 "model", "name" or null
+ *
+ * Coordinates: the centre of a board cell is (0, 0) and the front of the
+ * robot points to -y. Every shape stays within about 32 units, so one view
+ * box (VIEW_BOX) fits every picture. Shapes carry classes, never colours:
+ * robot-shell is the white body, robot-ink and robot-line the dark outline
+ * (--robot-ink, the same in both themes), robot-accent the chosen colour
+ * (currentColor; .robot-art sets color: var(--robot)). The moving parts have
+ * their own classes, animated only by style.css:
+ *   robot-tread  wheel pattern       robot-bob    body (forward nudge)
+ *   robot-wob    antenna sway        robot-blink  eyes that close
+ *   robot-pulse  a light             robot-spin   propeller
+ *   robot-hover  the flying body
+ * blink, wob and spin sit in translate wrappers, so they turn or squash
+ * around their own centre without transform-box.
+ *
+ * Classic script: attaches to globalThis.RoboRata.ui.robots. The data and
+ * the setup rules need no DOM; draw and picture need ui-dom.js.
+ */
+(function (root) {
+  "use strict";
+
+  const RoboRata = (root.RoboRata = root.RoboRata || {});
+  const ui = (RoboRata.ui = RoboRata.ui || {});
+
+  const IDS = ["pallero", "ruutunaama", "propelli", "yksisilma"];
+  const DEFAULT_MODEL = "pallero";
+  const VIEW_BOX = "-34 -34 68 68";
+
+  // ----- shape helpers (same geometry as the approved drawings) --------
+
+  function wheels(cx, y, w, h, accent) {
+    const out = [];
+    [-cx, cx].forEach((sx) => {
+      out.push([
+        "rect",
+        accent
+          ? { class: "robot-accent", x: sx - w / 2, y, width: w, height: h, rx: w / 2, "stroke-width": 2.2 }
+          : { class: "robot-ink", x: sx - w / 2, y, width: w, height: h, rx: w / 2 },
+      ]);
+      out.push([
+        "line",
+        {
+          class: "robot-tread " + (accent ? "robot-tread--soft" : "robot-tread--pale"),
+          x1: sx,
+          y1: y + 3,
+          x2: sx,
+          y2: y + h - 3,
+          "stroke-width": w - 3.5,
+          "stroke-dasharray": "2 4",
+        },
+      ]);
+    });
+    return out;
+  }
+
+  function antenna(baseY, length, r) {
+    return [
+      "g",
+      { transform: "translate(0," + baseY + ")" },
+      [
+        [
+          "g",
+          { class: "robot-wob" },
+          [
+            ["line", { class: "robot-line", x1: 0, y1: 0, x2: 0, y2: -length, "stroke-width": 2.4, "stroke-linecap": "round" }],
+            ["circle", { class: "robot-accent robot-pulse", cx: 0, cy: -length - 1.5, r, "stroke-width": 2 }],
+          ],
+        ],
+      ],
+    ];
+  }
+
+  function darkEyes(x, y, rx, ry) {
+    const inner = [];
+    [-x, x].forEach((sx) => {
+      inner.push(["ellipse", { class: "robot-ink", cx: sx, cy: 0, rx, ry }]);
+      inner.push([
+        "circle",
+        { class: "robot-light", cx: round(sx - rx * 0.32), cy: round(-ry * 0.42), r: round(rx * 0.36) },
+      ]);
+    });
+    return ["g", { transform: "translate(0," + y + ")" }, [["g", { class: "robot-blink" }, inner]]];
+  }
+
+  function cheeks(x, y, rx, ry) {
+    return [-x, x].map((sx) => ["ellipse", { class: "robot-cheek", cx: sx, cy: y, rx: rx || 3.3, ry: ry || 2.3 }]);
+  }
+
+  function smile(y, w, d) {
+    const half = w === undefined ? 4 : w;
+    const dip = d === undefined ? 4.5 : d;
+    return [
+      "path",
+      {
+        class: "robot-line",
+        d: "M" + -half + "," + y + " Q0," + (y + dip) + " " + half + "," + y,
+        "stroke-width": 2,
+        "stroke-linecap": "round",
+      },
+    ];
+  }
+
+  function round(value) {
+    return Math.round(value * 1000) / 1000;
+  }
+
+  const BLADE = "M0,0 C3,-3.8 9,-3.8 9.6,0 C9,3.8 3,3.8 0,0 Z";
+
+  // ----- the four robots ------------------------------------------------
+
+  const SHAPES = {
+    // Round and friendly: coloured wheels, an antenna with a light.
+    pallero: [].concat(wheels(22.5, -9, 9, 26, true), [
+      [
+        "g",
+        { class: "robot-bob" },
+        [].concat(
+          [
+            antenna(-21, 5, 3),
+            ["rect", { class: "robot-shell", x: -20, y: -22, width: 40, height: 43, rx: 17, "stroke-width": 2.5 }],
+            darkEyes(8, -5.5, 4.8, 5.8),
+          ],
+          cheeks(13.4, 3),
+          [smile(4)]
+        ),
+      ],
+    ]),
+
+    // A screen for a face and a button on its belly.
+    ruutunaama: [].concat(wheels(22, 0, 8, 22, false), [
+      [
+        "g",
+        { class: "robot-bob" },
+        [
+          ["circle", { class: "robot-accent", cx: -20, cy: -9, r: 4.5, "stroke-width": 2.2 }],
+          ["circle", { class: "robot-accent", cx: 20, cy: -9, r: 4.5, "stroke-width": 2.2 }],
+          antenna(-23, 3.5, 2.8),
+          ["rect", { class: "robot-shell", x: -19, y: -23, width: 38, height: 45, rx: 14, "stroke-width": 2.5 }],
+          ["rect", { class: "robot-ink", x: -14, y: -18.5, width: 28, height: 18.5, rx: 8 }],
+          [
+            "g",
+            { transform: "translate(0,-10)" },
+            [
+              [
+                "g",
+                { class: "robot-blink" },
+                [
+                  ["ellipse", { class: "robot-light", cx: -6, cy: 0, rx: 3, ry: 3.9 }],
+                  ["ellipse", { class: "robot-light", cx: 6, cy: 0, rx: 3, ry: 3.9 }],
+                ],
+              ],
+            ],
+          ],
+          ["path", { class: "robot-light-line", d: "M-2.4,-4.6 Q0,-2.6 2.4,-4.6", "stroke-width": 1.5, "stroke-linecap": "round" }],
+          ["circle", { class: "robot-accent", cx: 0, cy: 10.5, r: 4.6, "stroke-width": 2 }],
+          ["circle", { class: "robot-light robot-pulse", cx: 0, cy: 10.5, r: 1.7 }],
+          ["circle", { class: "robot-dot", cx: -12, cy: 16, r: 1.4 }],
+          ["circle", { class: "robot-dot", cx: 12, cy: 16, r: 1.4 }],
+        ],
+      ],
+    ]),
+
+    // Flies, so no wheels: a round shadow, side jets, a rotor at the back.
+    propelli: [
+      ["circle", { class: "robot-shadow", cx: 0, cy: -2, r: 21.5 }],
+      [
+        "g",
+        { class: "robot-hover" },
+        [].concat(
+          [
+            ["ellipse", { class: "robot-accent", cx: -18.5, cy: 0, rx: 4, ry: 6.5, "stroke-width": 2.2 }],
+            ["ellipse", { class: "robot-accent", cx: 18.5, cy: 0, rx: 4, ry: 6.5, "stroke-width": 2.2 }],
+            ["line", { class: "robot-line", x1: 0, y1: 14, x2: 0, y2: 20, "stroke-width": 3, "stroke-linecap": "round" }],
+            ["circle", { class: "robot-shell", cx: 0, cy: -2, r: 18, "stroke-width": 2.5 }],
+            ["circle", { class: "robot-accent robot-pulse", cx: 0, cy: -19, r: 3, "stroke-width": 1.8 }],
+            ["path", { class: "robot-line", d: "M10.5,-6 Q7,-10.5 3.5,-6", "stroke-width": 2.3, "stroke-linecap": "round" }],
+            ["path", { class: "robot-line", d: "M-10.5,-6 Q-7,-10.5 -3.5,-6", "stroke-width": 2.3, "stroke-linecap": "round" }],
+          ],
+          cheeks(11.5, -0.5, 3, 2.1),
+          [
+            smile(-0.5, 3.4, 4),
+            [
+              "g",
+              { transform: "translate(0,20)" },
+              [
+                [
+                  "g",
+                  { class: "robot-spin" },
+                  [
+                    ["path", { class: "robot-accent", d: BLADE, "stroke-width": 1.8, "stroke-linejoin": "round" }],
+                    ["path", { class: "robot-accent", d: BLADE, transform: "rotate(180)", "stroke-width": 1.8, "stroke-linejoin": "round" }],
+                    ["circle", { class: "robot-shell", cx: 0, cy: 0, r: 2.4, "stroke-width": 1.8 }],
+                  ],
+                ],
+              ],
+            ],
+          ]
+        ),
+      ],
+    ],
+
+    // One large camera eye with a coloured ring.
+    yksisilma: [].concat(wheels(21.5, -4, 8, 24, false), [
+      [
+        "g",
+        { class: "robot-bob" },
+        [].concat(
+          [
+            ["rect", { class: "robot-shell", x: -20, y: -22, width: 40, height: 43, rx: 16, "stroke-width": 2.5 }],
+            ["circle", { class: "robot-accent robot-pulse", cx: 0, cy: -6, r: 11.5, "stroke-width": 2.2 }],
+            [
+              "g",
+              { transform: "translate(0,-6)" },
+              [
+                [
+                  "g",
+                  { class: "robot-blink" },
+                  [
+                    ["circle", { class: "robot-light", cx: 0, cy: 0, r: 8.3 }],
+                    ["circle", { class: "robot-ink", cx: 0, cy: -1.6, r: 5.1 }],
+                    ["circle", { class: "robot-light", cx: -1.9, cy: -3.6, r: 1.8 }],
+                  ],
+                ],
+              ],
+            ],
+          ],
+          cheeks(13, 9.5, 3, 2.1),
+          [smile(10, 3.6, 4)]
+        ),
+      ],
+    ]),
+  };
+
+  const MODELS = Object.freeze(IDS.map((id) => Object.freeze({ id, shapes: SHAPES[id] })));
+
+  function modelOf(id) {
+    return MODELS.find((entry) => entry.id === id) || MODELS.find((entry) => entry.id === DEFAULT_MODEL);
+  }
+
+  // ----- the start screen rules ----------------------------------------
+
+  function hasName(name) {
+    return typeof name === "string" && name.trim() !== "";
+  }
+
+  function isModel(id) {
+    return IDS.indexOf(id) !== -1;
+  }
+
+  function needsSetup(robot) {
+    const value = robot || {};
+    return !isModel(value.model) || !hasName(value.name);
+  }
+
+  // The first thing a submit of the start screen still needs, or null.
+  function setupProblem(modelId, name) {
+    if (!isModel(modelId)) return "model";
+    if (!hasName(name)) return "name";
+    return null;
+  }
+
+  // ----- drawing ----------------------------------------------------------
+
+  function build(node) {
+    const svg = ui.dom.svg;
+    const children = node[2] ? node[2].map(build) : [];
+    return svg(node[0], node[1], children);
+  }
+
+  // The robot as SVG nodes: one <g class="robot-art"> facing up.
+  function draw(id) {
+    const entry = modelOf(id);
+    return ui.dom.svg("g", { class: "robot-art", dataset: { model: entry.id } }, entry.shapes.map(build));
+  }
+
+  function picture(id, options) {
+    const opts = options || {};
+    const size = opts.size || 56;
+    const art = draw(id);
+    const node = ui.dom.svg(
+      "svg",
+      {
+        class:
+          "robot-picture" +
+          (opts.blink ? " robot-blinks" : "") +
+          (opts.show ? " is-showing" : "") +
+          (opts.className ? " " + opts.className : ""),
+        viewBox: VIEW_BOX,
+        width: size,
+        height: size,
+        role: opts.label ? "img" : null,
+        "aria-label": opts.label || null,
+        "aria-hidden": opts.label ? null : "true",
+        focusable: "false",
+      },
+      art
+    );
+    if (!opts.plate) return node;
+    return ui.dom.el("span", { class: "robot-plate" }, node);
+  }
+
+  const api = { IDS, MODELS, DEFAULT_MODEL, VIEW_BOX, modelOf, needsSetup, setupProblem, draw, picture };
+  ui.robots = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
 </script>
 <script>
@@ -6866,6 +7299,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *                          play its sound (sound.soundForStep): every mode
  *                          runs the robot through here
  *   board.setStepMs(ms)    how long one move or turn takes
+ *   board.setRunning(bool) a run starts or ends (also on Stop): a flying
+ *                          robot hovers only during a run; false also ends
+ *                          every move animation at once, while a pick
+ *                          pulse that has started plays to its end
+ *
+ * options.model is the robot to draw (ui-robots.js; the default robot for
+ * null or an unknown id).
  *
  * Picking a cell (the "predict" mode): options.onPick({ x, y }) makes every
  * floor cell a button on top of the board. The cells use one tab stop; the
@@ -6877,9 +7317,19 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * cell shows its front face and drops a shadow on the floor. Floor cells are
  * light tiles, so the path is the brightest part of the board in both themes.
  *
- * The robot is three nested groups: position (translate), heading (rotate)
- * and effects (the crash bump and spin). It is drawn facing up around (0, 0),
- * so every transform works around its own centre.
+ * The robot is nested groups: position (translate), heading (rotate),
+ * effects (the crash bump and spin) and size (scales the drawing so it stays
+ * inside its cell). The drawing (ui.robots.draw) faces up around (0, 0), so
+ * every transform works around its own centre.
+ *
+ * Motion of the robot itself (style.css): a move step plays one short move
+ * animation (classes is-moving / is-turning on .robot-art, restarted for
+ * every step), a pick step one light pulse (is-picking) and during a run
+ * the flying robot carries is-flying. The eyes blink now and then
+ * (robot-blinks). reset() removes every one of these classes at once and
+ * cancels the pulse timer. setRunning(false) removes the moving ones, so
+ * nothing keeps moving after Stop; a pick pulse that has started still plays
+ * its full PICK_MS (it is a light, and often the last step of a run).
  *
  * Classic script: attaches to globalThis.RoboRata.ui.board.
  */
@@ -6906,6 +7356,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     "M0,0V16M32,0V16M16,16V32M48,16V32M0,32V48M32,32V48M16,48V64M48,48V64";
   const DIR_ANGLE = { up: 0, right: 90, down: 180, left: 270 };
   const CUE_MS = 900;
+  const PICK_MS = 600;
+  // The drawings reach about 32 units from the centre: this keeps the robot
+  // inside its 64-unit cell.
+  const ROBOT_SCALE = 0.9;
+  const MOTION = ["is-moving", "is-turning", "is-picking", "is-flying"];
 
   function centre(index) {
     return index * CELL + CELL / 2;
@@ -6915,23 +7370,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   function nearestAngle(current, target) {
     const diff = ((((target - current) % 360) + 540) % 360) - 180;
     return current + diff;
-  }
-
-  function drawRobot() {
-    return [
-      svg("rect", { class: "robot-track", x: -25, y: -14, width: 10, height: 36, rx: 4 }),
-      svg("rect", { class: "robot-track", x: 15, y: -14, width: 10, height: 36, rx: 4 }),
-      // A body with a pointed front, so the heading is clear even without the eyes.
-      svg("path", {
-        class: "robot-body",
-        d: "M0,-27 L18,-7 L18,13 Q18,21 10,21 L-10,21 Q-18,21 -18,13 L-18,-7 Z",
-      }),
-      svg("circle", { class: "robot-eye", cx: -7.5, cy: -1, r: 5.5 }),
-      svg("circle", { class: "robot-eye", cx: 7.5, cy: -1, r: 5.5 }),
-      svg("circle", { class: "robot-pupil", cx: -7.5, cy: -3, r: 2.4 }),
-      svg("circle", { class: "robot-pupil", cx: 7.5, cy: -3, r: 2.4 }),
-      svg("rect", { class: "robot-mouth", x: -7, y: 10, width: 14, height: 4, rx: 2 }),
-    ];
   }
 
   function create(gridRows, options) {
@@ -7014,19 +7452,26 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       svg("line", { x1: 0, y1: -36, x2: 0, y2: -48 }),
       svg("line", { x1: 14, y1: -34, x2: 20, y2: -44 })
     );
-    const fx = svg("g", { class: "robot-fx" }, drawRobot());
-    const heading = svg("g", { class: "robot-heading" }, impact, fx);
+    const art = ui.robots.draw(options && options.model);
+    const fx = svg(
+      "g",
+      { class: "robot-fx" },
+      svg("g", { class: "robot-size", transform: "scale(" + ROBOT_SCALE + ")" }, art)
+    );
+    const heading = svg("g", { class: "robot-heading robot-blinks" }, impact, fx);
+    // Above and to the right of the robot, clear of its face and antenna.
     const cue = svg(
       "g",
       { class: "robot-cue" },
-      svg("circle", { cx: 20, cy: -22, r: 13 }),
-      svg("text", { x: 20, y: -15.5, "text-anchor": "middle", text: "?" })
+      svg("circle", { cx: 26, cy: -28, r: 13 }),
+      svg("text", { x: 26, y: -21.5, "text-anchor": "middle", text: "?" })
     );
     const position = svg("g", { class: "robot" }, heading, cue);
     canvas.appendChild(position);
 
     let angle = DIR_ANGLE[start.dir];
     let cueTimer = null;
+    let pickTimer = null;
 
     function place(state, turn) {
       if (turn) angle += turn * 90;
@@ -7054,8 +7499,23 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       cue.classList.remove("is-visible");
     }
 
+    function stopMotion() {
+      if (pickTimer !== null) global.clearTimeout(pickTimer);
+      pickTimer = null;
+      MOTION.forEach((name) => art.classList.remove(name));
+    }
+
+    // The end of a run (or Stop) ends every movement at once. A light
+    // pulse that has started plays its full PICK_MS: a pick is often the
+    // last step, and the run ends right after it.
+    function setRunning(on) {
+      if (on) art.classList.add("is-flying");
+      else art.classList.remove("is-moving", "is-turning", "is-flying");
+    }
+
     function reset() {
       hideCue();
+      stopMotion();
       heading.classList.remove("is-crashing");
       canvas.classList.add("is-instant");
       angle = DIR_ANGLE[start.dir];
@@ -7068,6 +7528,18 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       // Fire and forget: the sound never holds up the animation.
       sound.player.play(sound.soundForStep(step));
       place(step.state, step.turn);
+      art.classList.add("is-flying");
+      art.classList.remove("is-moving", "is-turning");
+      if (step.kind === "move") restart(art, "is-moving");
+      if (step.kind === "turn") restart(art, "is-turning");
+      if (step.kind === "pick") {
+        restart(art, "is-picking");
+        if (pickTimer !== null) global.clearTimeout(pickTimer);
+        pickTimer = global.setTimeout(() => {
+          pickTimer = null;
+          art.classList.remove("is-picking");
+        }, PICK_MS);
+      }
       if (step.kind === "crash") restart(heading, "is-crashing");
       if (step.kind === "miss") {
         hideCue();
@@ -7210,6 +7682,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       reset,
       apply,
       setStepMs,
+      setRunning,
       setGuess(cell) {
         setGuess(cell);
         if (cell && cells[keyOf(cell.x, cell.y)]) setFocusCell(keyOf(cell.x, cell.y), false);
@@ -8602,7 +9075,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   ui.robot.totalStars(store)   stars over every level of the game
  *   ui.robot.applyColor(app)     draws every robot in the stored colour
  *   ui.robot.createPanel(app)    the "Robotti" panel of the map: the robot
- *       drawn large, its name and the row of colours
+ *       drawn large (it blinks now and then), its name, "Vaihda robotti"
+ *       (opens the start screen, ui-setup.js, to choose again) and the row
+ *       of colours
  *
  * Colours: ui.model.ROBOT_COLORS. The colour of every robot (board, map
  * logo, diploma) comes from the CSS variables --robot and --robot-edge; the
@@ -8610,8 +9085,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * tokens. A locked colour shows how many stars are still missing and says
  * so again when it is clicked; it is never a dead button.
  *
- * Classic script: attaches to globalThis.RoboRata.ui.robot. Needs ui-dom.js
- * and ui-model.js.
+ * Classic script: attaches to globalThis.RoboRata.ui.robot. Needs ui-dom.js,
+ * ui-model.js and ui-robots.js.
  */
 (function (root) {
   "use strict";
@@ -8621,7 +9096,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const levels = RoboRata.levels;
   const text = ui.text;
   const model = ui.model;
-  const { el, clear, icon, robotLogo } = ui.dom;
+  const { el, clear, icon } = ui.dom;
   const doc = root.document;
 
   const MAX_NAME = 24;
@@ -8727,6 +9202,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
   function createPanel(app) {
     const store = app.store;
+    const robotModel = store.getRobot().model;
     const note = el("p", { class: "robot-note", id: "robot-color-note", role: "status", "aria-live": "polite" });
     const list = el("ul", { class: "color-list", role: "list" });
     const names = createNameEditor(store, {
@@ -8785,7 +9261,34 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       "section",
       { class: "robot-panel", "aria-labelledby": "robot-panel-title" },
       el("h2", { id: "robot-panel-title", class: "robot-panel-title", text: text.robot.title }),
-      el("div", { class: "robot-panel-top" }, robotLogo(96, "robot-panel-picture"), names.element),
+      el(
+        "div",
+        { class: "robot-panel-top" },
+        ui.robots.picture(robotModel, {
+          size: 88,
+          className: "robot-panel-picture",
+          plate: true,
+          blink: true,
+          label: text.robot.pictureLabel(text.robots[ui.robots.modelOf(robotModel).id]),
+        }),
+        el(
+          "div",
+          { class: "robot-panel-who" },
+          names.element,
+          el(
+            "button",
+            {
+              type: "button",
+              id: "map-robot-change",
+              class: "btn btn--small",
+              onClick() {
+                app.show("setup", { change: true });
+              },
+            },
+            el("span", { text: text.robot.change })
+          )
+        )
+      ),
       el("h3", { class: "robot-panel-sub", id: "robot-colors-title", text: text.robot.colorsTitle }),
       el("div", { role: "group", "aria-labelledby": "robot-colors-title" }, list),
       note
@@ -8807,6 +9310,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * as the bonus for home and for fast pairs. The diploma can be opened from
  * the top band at any time.
  *
+ * The top band shows the chosen robot (ui-robots.js) on a light plate,
+ * still. params.focusLevelId or params.focusId names the element that gets
+ * the focus; the title gets it otherwise.
+ *
  * The side column holds the robot panel (ui-robot.js: name and colour) and
  * the worlds that are still to come.
  *
@@ -8826,7 +9333,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const levels = RoboRata.levels;
   const text = ui.text;
   const model = ui.model;
-  const { el, icon, starRow, robotLogo } = ui.dom;
+  const { el, icon, starRow } = ui.dom;
 
   function mount(container, app, params) {
     const store = app.store;
@@ -8979,7 +9486,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         el(
           "div",
           { class: "map-head" },
-          el("div", { class: "map-top" }, el("div", { class: "brand" }, robotLogo(56), title), app.soundButton()),
+          el("div", { class: "map-top" }, el(
+              "div",
+              { class: "brand" },
+              ui.robots.picture(store.getRobot().model, { size: 52, className: "brand-robot", plate: true }),
+              title
+            ), app.soundButton()),
           el("p", { class: "lead", text: text.map.lead }),
           el(
             "div",
@@ -9033,7 +9545,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return {
       unmount() {},
       focus() {
-        const wanted = params && params.focusLevelId ? root.document.getElementById("level-" + params.focusLevelId) : null;
+        const id = params && params.focusLevelId ? "level-" + params.focusLevelId : params && params.focusId;
+        const wanted = id ? root.document.getElementById(id) : null;
         (wanted || title).focus();
       },
     };
@@ -9446,7 +9959,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
     // ----- stage ------------------------------------------------------
 
-    const boards = level.grids.map((grid) => ui.board.create(grid));
+    const robotModel = app.store.getRobot().model;
+    const boards = level.grids.map((grid) => ui.board.create(grid, { model: robotModel }));
     const boardWrap = el("div", { class: "board-wrap" }, boards.map((board) => board.element));
     const tabButtons =
       boards.length > 1
@@ -9720,6 +10234,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       runLabel.textContent = running ? text.run.stop : text.run.run;
       clear(runIcon).appendChild(icon(running ? "stop" : "play"));
       runButton.classList.toggle("is-running", running);
+      boards.forEach((board) => board.setRunning(running));
       palette.setDisabled(running);
       palettePart.hidden = locked;
       programPart.hidden = variant.hideProgram(state);
@@ -10048,7 +10563,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
     // ----- stage ------------------------------------------------------
 
-    const board = ui.board.create(level.grids[0], { onPick });
+    const board = ui.board.create(level.grids[0], { onPick, model: app.store.getRobot().model });
     const checkLabel = el("span", { text: text.predict.check });
     const checkIcon = el("span", { class: "btn-icon" }, icon("play"));
     const checkButton = el(
@@ -10191,6 +10706,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       clear(checkIcon).appendChild(icon(running ? "stop" : "play"));
       checkButton.classList.toggle("is-running", running);
       board.setPickable(!running);
+      board.setRunning(running);
     }
 
     // ----- actions ----------------------------------------------------
@@ -11045,7 +11561,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * When no robot name is stored, the diploma asks for one ("Keksi robotille
  * nimi."), with the same editor as the robot panel of the map (ui-robot.js).
  * The name is saved with storage.setRobot. The pupils' own names are never
- * asked for. The robot is drawn in its chosen colour. A bonus world is
+ * asked for. The chosen robot is drawn upright and still in its colour. A bonus world is
  * marked as bonus. There is no printing and no download.
  *
  * Screen contract: mount(container, app, params) returns { unmount(), focus() }.
@@ -11060,7 +11576,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const levels = RoboRata.levels;
   const text = ui.text;
   const model = ui.model;
-  const { el, icon, robotLogo } = ui.dom;
+  const { el, icon } = ui.dom;
 
   function mount(container, app) {
     const store = app.store;
@@ -11126,7 +11642,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
           el(
             "div",
             { class: "diploma-top" },
-            robotLogo(88, "diploma-robot"),
+            ui.robots.picture(store.getRobot().model, {
+              size: 88,
+              className: "diploma-robot",
+              // The top of the diploma is dark in the dark theme.
+              plate: true,
+              label: text.robot.pictureLabel(text.robots[ui.robots.modelOf(store.getRobot().model).id]),
+            }),
             el(
               "div",
               { class: "diploma-heading", id: "diploma-heading" },
@@ -11175,6 +11697,191 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 </script>
 <script>
 /*
+ * RoboRata start screen: the pair chooses one of the four robots and gives it
+ * a name before the game goes on.
+ *
+ * app.start() and app.show() open this screen instead of any other while
+ * ui.robots.needsSetup(store.getRobot()) is true: no robot chosen yet or no
+ * name. A save from before the robots existed keeps its stars, colour and
+ * name; the name is filled in and only the robot is missing.
+ *
+ * params.change: opened from "Vaihda robotti" on the map. The current robot
+ * and name are selected and a back button returns to the map without
+ * changes.
+ *
+ * The robots are a real radio group (<input type="radio"> in labels, the
+ * arrow keys move the choice). Only the chosen card's robot moves. The
+ * button is never disabled: when something is missing it says what and
+ * moves the focus there. The pupils' own names are never asked for.
+ *
+ * Screen contract: mount(container, app, params) returns { unmount(), focus() }.
+ *
+ * Classic script: attaches to globalThis.RoboRata.ui.screens.setup. Needs
+ * ui-robots.js and ui-robot.js.
+ */
+(function (root) {
+  "use strict";
+
+  const RoboRata = root.RoboRata;
+  const ui = RoboRata.ui;
+  const text = ui.text;
+  const robots = ui.robots;
+  const { el, icon } = ui.dom;
+
+  function mount(container, app, params) {
+    const store = app.store;
+    const change = Boolean(params && params.change);
+    const saved = store.getRobot();
+    let chosen = robots.IDS.indexOf(saved.model) !== -1 ? saved.model : null;
+
+    const title = el("h1", { class: "setup-title", id: "setup-title", tabindex: "-1", text: text.setup.title });
+    const note = el("p", { class: "setup-note", id: "setup-note", role: "status", "aria-live": "polite" });
+
+    const cards = robots.MODELS.map((entry) => {
+      const radio = el("input", {
+        type: "radio",
+        name: "robot-model",
+        id: "setup-model-" + entry.id,
+        class: "setup-radio",
+        value: entry.id,
+        checked: entry.id === chosen,
+        onChange() {
+          chosen = entry.id;
+          note.textContent = "";
+          syncCards();
+        },
+      });
+      const picture = robots.picture(entry.id, { size: 96, plate: true, className: "setup-picture" });
+      const label = el(
+        "label",
+        { class: "setup-card", for: radio.id },
+        radio,
+        el("span", { class: "setup-face" }, picture, el("span", { class: "setup-card-name", text: text.robots[entry.id] }))
+      );
+      return { id: entry.id, radio, picture, label };
+    });
+
+    function syncCards() {
+      cards.forEach((card) => {
+        const svgNode = card.picture.querySelector("svg") || card.picture;
+        svgNode.classList.toggle("is-showing", card.id === chosen);
+      });
+    }
+
+    const field = el("input", {
+      type: "text",
+      id: "setup-name",
+      class: "robot-name-input setup-name-input",
+      maxlength: String(ui.robot.MAX_NAME),
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-describedby": "setup-name-hint",
+      value: saved.name || "",
+      onInput() {
+        note.textContent = "";
+      },
+    });
+
+    const submit = el(
+      "button",
+      { type: "submit", id: "setup-submit", class: "btn btn--primary btn--setup" },
+      el("span", { text: change ? text.setup.save : text.setup.start }),
+      icon(change ? "check" : "next")
+    );
+
+    const form = el(
+      "form",
+      {
+        class: "setup-form",
+        novalidate: true,
+        onSubmit(event) {
+          event.preventDefault();
+          const name = ui.robot.cleanName(field.value);
+          const problem = robots.setupProblem(chosen, name);
+          if (problem === "model") {
+            note.textContent = text.setup.needModel;
+            cards[0].radio.focus();
+            return;
+          }
+          if (problem === "name") {
+            note.textContent = text.setup.needName;
+            field.focus();
+            return;
+          }
+          store.setRobot({ model: chosen, name });
+          app.openMap(change ? { focusId: "map-robot-change" } : null);
+        },
+      },
+      el(
+        "fieldset",
+        { class: "setup-robots" },
+        el("legend", { class: "visually-hidden", text: text.setup.robotsLabel }),
+        el(
+          "ul",
+          { class: "setup-cards", role: "list" },
+          cards.map((card) => el("li", null, card.label))
+        )
+      ),
+      el(
+        "div",
+        { class: "setup-name" },
+        el("label", { class: "setup-name-label", for: "setup-name", text: text.setup.nameLabel }),
+        field,
+        el("p", { class: "setup-hint", id: "setup-name-hint", text: text.setup.nameHint })
+      ),
+      el("div", { class: "setup-actions" }, submit, note),
+      el("p", { class: "setup-later", text: text.setup.later })
+    );
+
+    const back = change
+      ? el(
+          "button",
+          {
+            type: "button",
+            id: "setup-back",
+            class: "btn btn--quiet",
+            "aria-label": text.setup.backLabel,
+            onClick() {
+              app.openMap({ focusId: "map-robot-change" });
+            },
+          },
+          icon("back"),
+          el("span", { text: text.setup.back })
+        )
+      : null;
+
+    const screen = el(
+      "div",
+      { class: "setup-screen" },
+      el("header", { class: "band setup-bar" }, back, el("p", { class: "setup-app", text: text.appName })),
+      el(
+        "div",
+        { class: "setup-body" },
+        el(
+          "section",
+          { class: "setup", "aria-labelledby": "setup-title" },
+          el("div", { class: "setup-head" }, title, el("p", { class: "setup-lead", text: text.setup.lead })),
+          form
+        )
+      )
+    );
+    container.appendChild(screen);
+    syncCards();
+
+    return {
+      unmount() {},
+      focus() {
+        title.focus();
+      },
+    };
+  }
+
+  ui.screens = ui.screens || {};
+  ui.screens.setup = { mount };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/*
  * RoboRata app shell: creates the store, switches between screens and starts
  * the game when the page has loaded.
  *
@@ -11189,7 +11896,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *                            screen (the map and the play screen)
  *
  * A screen is { mount(container, app, params) } and returns
- * { unmount(), focus() }. Screens: map, play, diploma (ui-diploma.js). To
+ * { unmount(), focus() }. Screens: setup (ui-setup.js), map, play, diploma
+ * (ui-diploma.js). While app.needsSetup() (no robot chosen or no name) every
+ * show() and the first screen are the setup screen. To
  * add a screen, register ui.screens.<name> in its own file and call
  * app.show("<name>"). Every screen change draws the robot in its stored
  * colour (ui.robot.applyColor), so a colour opened on the last win shows.
@@ -11215,6 +11924,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     current: null,
 
     show(name, params) {
+      // Nothing comes before the robot is chosen and named.
+      if (name !== "setup" && app.needsSetup()) {
+        name = "setup";
+        params = {};
+      }
       if (app.current) app.current.unmount();
       clear(app.screenRoot);
       clear(app.overlayRoot);
@@ -11225,6 +11939,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       app.screenRoot.scrollTop = 0;
       if (root.scrollTo) root.scrollTo(0, 0);
       app.current.focus();
+    },
+
+    needsSetup() {
+      return ui.robots.needsSetup(app.store.getRobot());
     },
 
     openMap(params) {
@@ -11276,11 +11994,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       app.sound = RoboRata.sound.player;
       app.sound.setEnabled(app.store.getSound());
       // The first screen keeps the browser's own focus order, so the page
-      // does not open with a focus ring on the title.
-      app.appRoot.setAttribute("data-screen", "map");
+      // does not open with a focus ring on the title. It is the start
+      // screen (ui-setup.js) until a robot is chosen and named.
+      const first = app.needsSetup() ? "setup" : "map";
+      app.appRoot.setAttribute("data-screen", first);
       ui.robot.applyColor(app);
       clear(app.screenRoot);
-      app.current = ui.screens.map.mount(app.screenRoot, app, {});
+      app.current = ui.screens[first].mount(app.screenRoot, app, {});
     },
   };
 
