@@ -476,8 +476,6 @@ h1:focus, .hint:focus { outline: none; }
 }
 .tool-btn:hover:not(:disabled) { background: var(--code-bg); color: var(--ink); }
 .tool-btn:disabled { color: var(--disabled); cursor: default; }
-/* "After this block" on a repeat or if head, pressed while it is chosen. */
-.tool-btn--after.is-selected, .cblock-head .tool-btn--after.is-selected { background: var(--card); color: var(--signal-text); box-shadow: inset 0 0 0 2px var(--signal); }
 
 /* ---------- blocks ---------- */
 
@@ -838,7 +836,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 .program-scroll { min-height: 60px; }
 .bench--read .program { flex: 1 1 auto; }
 .stepper--read { padding: 2px; }
-.program-empty { color: var(--muted); padding: 8px 0; }
 
 /* One row per block. The gutter on the left holds the "running" arrow. */
 .program-list { display: flex; flex-direction: column; gap: 2px; }
@@ -846,11 +843,26 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 .program-row { --arrow: var(--signal); position: relative; display: flex; align-items: center; gap: 2px; }
 .program-row--container { display: block; }
 .program-block { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 2px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
-/* An editable block is a button: a click chooses the place after it. */
-button.program-block { margin: 0; border: 0; text-align: left; cursor: pointer; }
-button.program-block:hover:not(:disabled) { filter: brightness(1.1); }
-button.program-block:disabled { cursor: default; }
-.program-block.is-selected { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--signal); }
+/* An editable block is grabbed by the block itself (a repeat or if block by
+ * its head). Its text cannot be selected, so a drag never selects words. */
+.program-scroll:not(.is-read-only) .program-block,
+.program-scroll:not(.is-read-only) .cblock-head { user-select: none; -webkit-user-select: none; touch-action: none; }
+.program-scroll:not(.is-read-only):not(.is-locked) .program-block,
+.program-scroll:not(.is-read-only):not(.is-locked) .cblock-head { cursor: grab; }
+.program-scroll:not(.is-read-only):not(.is-locked) .program-block:hover { filter: brightness(1.1); }
+.program-scroll:not(.is-read-only):not(.is-locked) .stepper { cursor: default; }
+/* The grip: six dots at the left edge of a block that can be dragged. It
+ * sits 3px from the edge; the text starts 13px from it. A head takes the
+ * room from the gap after its words, so a long head wraps no sooner. */
+.program-block.has-grip { padding-left: 13px; }
+.cblock-face.has-grip { padding-left: 3px; column-gap: 5px; }
+.program-scroll .has-grip { position: relative; }
+.block-grip { position: absolute; left: 3px; top: 50%; width: 6px; height: 14px; margin-top: -7px; color: var(--block-ink); opacity: 0.75; pointer-events: none; }
+.cblock-face > .block-grip { left: -7px; }
+.is-locked .block-grip { visibility: hidden; }
+.drag-ghost.has-grip { padding-left: 13px; }
+.drag-ghost--container.has-grip { column-gap: 5px; }
+.drag-ghost.has-grip > .block-grip { left: 3px; }
 .row-tools { display: flex; flex: none; }
 
 /*
@@ -868,24 +880,23 @@ button.program-block:disabled { cursor: default; }
 .cblock-head .tool-btn:hover:not(:disabled) { background: var(--block-edge); color: var(--block-ink); }
 .cblock-head .tool-btn:disabled { color: var(--block-ink); opacity: 0.4; }
 .cblock-head :focus-visible, .cblock-else :focus-visible { outline-color: var(--block-ink); }
+.cblock-head:focus-visible { outline-offset: -3px; outline-color: var(--block-ink); }
 .cblock-body { min-height: 48px; margin-left: 12px; padding: 4px 0 4px 4px; border-radius: 8px 0 0 8px; background: var(--card); color: var(--ink); }
 .cblock-body .program-row { --arrow: var(--block-ink); }
 .cblock-else { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 36px; padding: 2px 4px 2px 10px; }
 .cblock-foot { height: 10px; }
-.has-targets:not(.is-locked) .cblock-head,
-.has-targets:not(.is-locked) .cblock-else,
-.has-targets:not(.is-locked) .cblock-body:not(.is-target) { cursor: pointer; }
-.has-targets:not(.is-locked) .cblock-body:not(.is-target):hover { background: var(--code-bg); }
-.has-targets:not(.is-locked) .cblock-body:not(.is-target):has(.cblock-body:hover) { background: var(--card); }
+/* An empty else part is one line; it opens while a block is dragged. */
+.cblock-body.is-collapsed { display: none; }
+.program-scroll.is-dragging .cblock-body.is-collapsed { display: block; }
 
 /* The count of a repeat: minus, the number, plus. */
 .repeat-words { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .stepper { display: inline-flex; align-items: center; border-radius: 10px; background: var(--block-edge); }
 .stepper-value { min-width: 1.7em; padding: 1px 4px; border-radius: 7px; background: var(--card); color: var(--ink); font-family: var(--display); font-size: 1.25rem; font-weight: 800; line-height: 1.3; text-align: center; }
 
-/* Where the next palette block lands. */
-.target-row { display: flex; }
-.target-marker {
+/* Where the next palette click lands: a passive marker. */
+.insert-row { display: flex; }
+.insert-marker {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -900,26 +911,51 @@ button.program-block:disabled { cursor: default; }
   font-weight: 700;
   line-height: 1.2;
 }
-.target-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 2px dashed var(--line-strong);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--ink);
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
+.insert-marker .icon { width: 18px; height: 18px; }
+.is-locked .insert-row { opacity: 0.4; }
+/* While dragging the marker is hidden but keeps its space, so no row moves
+ * under the pointer. In an empty list the "Vedä tähän" area takes its place. */
+.program-scroll.is-dragging .insert-row { visibility: hidden; }
+.program-scroll.is-dragging .insert-row--alone { display: none; }
+
+/* Drag and drop (ui-drag.js): the empty lists open, the source is dimmed,
+ * a ghost follows the pointer and one line shows the place. */
+.drop-here { display: none; align-items: center; min-height: 40px; padding: 2px 10px; border: 2px dashed var(--line-strong); border-radius: 8px; color: var(--muted); font-size: 1rem; font-weight: 700; }
+.program-scroll.is-dragging .drop-here { display: flex; }
+.drop-here.is-over { border-color: var(--signal); background: var(--signal-soft); color: var(--signal-text); }
+.program-list.is-empty .program-list.is-empty .program-empty.is-over { color: var(--signal-text); }
+.program-row.is-drag-source { opacity: 0.35; }
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(420px, 90vw);
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.94;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  cursor: grabbing;
 }
-.target-btn .icon, .target-marker .icon { width: 18px; height: 18px; }
-.target-btn:hover:not(:disabled) { border-color: var(--signal); background: var(--signal-soft); }
-.target-btn:disabled { color: var(--disabled); cursor: default; }
-.target-btn--empty, .target-btn--end { width: 100%; }
-.target-btn--bar { margin-left: auto; }
-.is-locked .target-row { opacity: 0.4; }
+.drag-ghost.program-block, .drag-ghost.palette-block { min-height: 40px; }
+.drag-ghost--container { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; padding: 2px 10px; border-bottom: 10px solid var(--block-edge); }
+.drag-ghost .block-flag { display: none; }
+.drag-ghost.is-returning { transition: transform 0.18s ease-out; }
+.drop-line {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1001;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--signal);
+  pointer-events: none;
+}
+.drop-line::before { content: ""; position: absolute; left: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--signal); }
+.is-dragging-block, .is-dragging-block * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.palette-block { user-select: none; -webkit-user-select: none; touch-action: none; }
+.palette-block:not(:disabled) { cursor: grab; }
 
 .block-flag, .block-note { flex: none; padding: 1px 9px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 1rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .block-flag { margin-left: auto; }
@@ -933,12 +969,9 @@ button.program-block:disabled { cursor: default; }
 .is-locked .block-note.is-empty { visibility: hidden; }
 .cblock-body.is-skipped, .cblock-else.is-skipped { opacity: 0.35; }
 
-/* Too narrow for "toista [-] 4 [+] kertaa" and the three tools side by side:
- * the tools go under the words. */
-@container (max-width: 380px) {
-  .cblock-face { grid-column: 1 / -1; }
-  .cblock-head .row-tools { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
-  .block-note { grid-row: 3; }
+/* A narrow head (deep or on a small screen): the words wrap beside the
+ * remove tool, and during a run the note goes under the words. */
+@container (max-width: 300px) {
   .is-locked .block-note { grid-column: 1 / -1; grid-row: 2; justify-self: start; min-width: 0; margin: 0 0 5px; }
 }
 
@@ -1784,17 +1817,6 @@ button.program-block:disabled { cursor: default; }
     return next;
   }
 
-  // Moves a node up (negative delta) or down (positive delta) among its
-  // siblings. Returns the same program when the node is already at the edge.
-  function moveNodeBy(program, id, delta) {
-    const found = locate(program, id, null, null, 0);
-    if (!found) return program;
-    const last = found.list.length - 1;
-    const index = Math.min(last, Math.max(0, found.index + Math.round(Number(delta) || 0)));
-    if (index === found.index) return program;
-    return moveNode(program, id, { parentId: found.parentId, slot: found.slot, index });
-  }
-
   // Sets the count of a repeat node, clamped to REPEAT_MIN..REPEAT_MAX.
   function setRepeatCount(program, id, count) {
     const next = clone(program);
@@ -2373,7 +2395,6 @@ button.program-block:disabled { cursor: default; }
     insertNode,
     removeNode,
     moveNode,
-    moveNodeBy,
     setRepeatCount,
     validateProgram,
     blockLabel,
@@ -2832,7 +2853,9 @@ button.program-block:disabled { cursor: default; }
  *                  writes it with a bug, or null when it is correct as written
  *   editLimit      with fixed: the edits from the best program to fixed, as
  *                  counted by ui.model.applyEdit. No other request's program
- *                  wins within this many edits (the tests check it).
+ *                  wins within this many edits, where a drag to any slot
+ *                  (into or out of a block, or between the then and else
+ *                  parts) is one edit (the tests search them all).
  *   allowedBlocks  block types offered in the palette while fixing
  * The second star is "Tarkista ensin": no failing program was run.
  *
@@ -3366,7 +3389,7 @@ button.program-block:disabled { cursor: default; }
           text: "Yhdellä sivulla robotti liikkuu, ottaa tähden, liikkuu ja kääntyy oikealle. Toista tämä kuvio neljä kertaa.",
         },
         {
-          text: "Aloita näillä palikoilla. Nyt robotti kiertää neliön, mutta se ei ota tähtiä. Lisää toiston sisään ota tähti -palikka. Siirrä se sitten nuolilla oikeaan kohtaan.",
+          text: "Aloita näillä palikoilla. Nyt robotti kiertää neliön, mutta se ei ota tähtiä. Lisää toiston sisään ota tähti -palikka. Vedä se sitten oikeaan kohtaan.",
           program: [repeat(4, [move(), move(), turnRight()])],
         },
       ],
@@ -4002,7 +4025,7 @@ button.program-block:disabled { cursor: default; }
         { text: "Valitse pyyntö, jonka reitti sopii rataan. Lue sitten koodi rivi kerrallaan ja seuraa reittiä sormella." },
         { text: "Pyynnössä lukee käänny oikealle. Katso, mitä koodissa lukee samassa kohdassa." },
         {
-          text: "Bugi on rivillä 4. Napsauta sen palikkaa, lisää oikea käännös sen perään ja poista vanha palikka.",
+          text: "Bugi on rivillä 4. Vedä oikea käännös sen palikan alle. Poista sitten vanha palikka.",
         },
       ],
     },
@@ -4124,8 +4147,8 @@ button.program-block:disabled { cursor: default; }
         },
         {
           kind: "wrong",
-          text: "Toista kymmenen kertaa: jos edessä on seinä, liiku eteen, muuten ota tähti ja käänny oikealle.",
-          program: [repeat(10, [ifWall([move()], [pickUp(), turnRight()])])],
+          text: "Toista kahdeksan kertaa: jos edessä on seinä, liiku eteen, muuten ota tähti ja käänny oikealle.",
+          program: [repeat(8, [ifWall([move()], [pickUp(), turnRight()])])],
         },
       ],
       best: 1,
@@ -4736,7 +4759,7 @@ button.program-block:disabled { cursor: default; }
 
     program: {
       title: "Ohjelma",
-      empty: "Ohjelma on vielä tyhjä. Napsauta palikkaa yllä.",
+      empty: "Ohjelma on vielä tyhjä. Vedä palikka tähän tai napsauta sitä.",
       count(count, limit) {
         return "Palikoita " + count + " · tähti: " + atMost(limit);
       },
@@ -4747,32 +4770,21 @@ button.program-block:disabled { cursor: default; }
       full(max) {
         return "Ohjelmaan mahtuu " + max + " palikkaa. Poista ensin jokin palikka.";
       },
-      moveUp(label) {
-        return "Siirrä ylemmäs: " + label;
-      },
-      moveDown(label) {
-        return "Siirrä alemmas: " + label;
-      },
       remove(label) {
         return "Poista: " + label;
       },
       fewer: "Vähemmän kertoja",
       more: "Enemmän kertoja",
       crashFlag: "törmäys",
-      targetHere: "Lisää tähän",
+      // The passive marker: where the next palette click lands.
       targetActive: "Uudet palikat tulevat tähän",
-      // A click on a block chooses the place right after it.
-      selectAfter(label) {
-        return "Lisää uudet palikat tämän perään: " + label;
-      },
-      selectTitle: "Napsauta palikkaa, niin uudet palikat tulevat sen perään.",
-      afterTitle: "Uudet palikat tulevat tämän palikan perään, ei sen sisään.",
-      targetEnd: "Lisää ohjelman loppuun",
-      targetInto(label) {
-        return "Lisää palikoita tämän sisään: " + label;
-      },
-      targetElse(label) {
-        return "Lisää palikoita muuten-osaan: " + label;
+      // An empty repeat, if or else part while a block is dragged.
+      dropHere: "Vedä tähän",
+      // Read to a screen reader user on a block of the program.
+      keyHelp: "Siirrä palikkaa painamalla Alt ja nuoli ylös tai alas. Poista palikka Delete-näppäimellä.",
+      // Said after a keyboard move; cleared by the next edit.
+      moved(label, line) {
+        return "Palikka ”" + label + "” on nyt koodin rivillä " + line + ".";
       },
       removedWithChildren(count) {
         return "Poistit palikan ja " + blocksObject(count) + " sen sisältä.";
@@ -4959,7 +4971,7 @@ button.program-block:disabled { cursor: default; }
       noProgram: "Valitse ensin pyyntö. Sitten apuri kirjoittaa ohjelman.",
       stillWriting: "Apuri kirjoittaa vielä. Odota hetki.",
       review: "Ennusta ensin, aja sitten. Jos löydät koodista bugin, paina Korjaa ensin.",
-      fixReady: "Napsauta palikkaa, niin uudet palikat tulevat sen perään. Rasti poistaa palikan.",
+      fixReady: "Vedä palikat oikeisiin kohtiin. Rasti poistaa palikan.",
       // After a failing run of the helper's own program.
       helperBug(shortMessage) {
         return shortMessage + " Apurin koodissa on bugi. Etsi se ja paina Korjaa koodi.";
@@ -5148,18 +5160,27 @@ button.program-block:disabled { cursor: default; }
  * RoboRata UI model: the DOM-free logic behind the screens.
  *
  *   Editor state   { program, target } with target a lang.js insertion target
- *                  { parentId, slot, index }. index null appends to the list;
- *                  a number inserts there (a click on a block chooses the
- *                  place right after it, in every world). Selecting a repeat /
- *                  if slot only changes the target. A new repeat or if block
- *                  becomes the target itself, so the next blocks go inside it;
- *                  a new simple block moves an index target one step on, so
- *                  the next block goes right after it.
+ *                  { parentId, slot, index }: where the next palette click
+ *                  lands. index null appends to the list; a number inserts
+ *                  there. A new repeat or if block becomes the target itself,
+ *                  so the next clicked blocks go inside it; a new simple block
+ *                  moves an index target one step on, so the next block goes
+ *                  right after it. A move (drag or keyboard) and a dropped
+ *                  new simple block leave the target where it was: an index
+ *                  target moves with the blocks around it, and a place that
+ *                  is gone falls back to the end of the program. So a move
+ *                  never makes the marker appear or jump. A dropped new
+ *                  repeat or if block becomes the target, as after a click.
+ *   Drop slots     every place a dragged block can go, in reading order
+ *                  (dropSlots), the slot under the pointer (pickSlot), the
+ *                  lang.js target of a slot (slotTarget) and the next slot
+ *                  up or down for the keyboard (stepTarget).
  *   Run plan       engine events mapped to animation steps, one run per grid.
  *   Run notes      what the running repeat and if blocks show: the round and
  *                  what the robot found.
  *   Edit count     fix levels count the pupils' edits: one add, delete, move
- *                  or count change is one edit (see countEdit).
+ *                  (a drag, however far) or count change is one edit (see
+ *                  countEdit).
  *   Runner         plays a plan step by step with injected timers.
  *   Predict        where the robot of a predict level ends.
  *   Progress       recommended level, world totals, star rules and the star
@@ -5245,19 +5266,48 @@ button.program-block:disabled { cursor: default; }
     return { program, target: resolveTarget(program, editor.target) };
   }
 
-  // Adds a new block of the given type at the insertion target.
-  // Returns { editor, addedId, full }; addedId is null when nothing was added.
-  // After a repeat or if block the target moves inside the new block.
-  function addBlock(editor, type) {
+  // The place right after a block. The end of a list is "append" (index
+  // null).
+  function placeAfter(program, id) {
+    const found = lang.findNode(program, id);
+    if (!found) return TOP_TARGET;
+    const index = found.index + 1 >= found.siblingCount ? null : found.index + 1;
+    return resolveTarget(program, { parentId: found.parentId, slot: found.slot, index });
+  }
+
+  /*
+   * The target after one block was taken out of (delta -1) or put into
+   * (delta 1) the list { parentId, slot } at index: an index target in that
+   * list moves with the blocks after that place, so it stays between the
+   * same blocks. Any other target is returned as it is.
+   */
+  function shiftTarget(target, parentId, slot, index, delta) {
+    const at = indexOf(target);
+    if (at === null || !sameList(target, parentId, slot)) return target;
+    if (delta < 0 ? at > index : at >= index) return Object.assign({}, target, { index: at + delta });
+    return target;
+  }
+
+  // Adds a new block of the given type at the insertion target, or at `at`
+  // when given (a drop). Returns { editor, addedId, full }; addedId is null
+  // when nothing was added. After a repeat or if block the target moves
+  // inside the new block. After a dropped simple block the target stays
+  // where it was (see shiftTarget); after a clicked one an index target
+  // moves one step on, so the next click lands right after it.
+  function addBlock(editor, type, at) {
     if (lang.countBlocks(editor.program) >= MAX_BLOCKS) return { editor, addedId: null, full: true };
     const node = lang.createNode(type);
-    const target = resolveTarget(editor.program, editor.target);
+    const target = resolveTarget(editor.program, at || editor.target);
     const program = lang.insertNode(editor.program, node, target);
     if (program === editor.program) return { editor, addedId: null, full: false };
     const slots = lang.BLOCKS[type].slots;
     let next = target;
     if (slots.length > 0) next = { parentId: node.id, slot: slots[0], index: null };
-    else if (target.index !== null) next = { parentId: target.parentId, slot: target.slot, index: target.index + 1 };
+    else if (at) {
+      const placed = lang.findNode(program, node.id);
+      const before = resolveTarget(editor.program, editor.target);
+      next = resolveTarget(program, shiftTarget(before, placed.parentId || null, placed.slot || null, placed.index, 1));
+    } else if (target.index !== null) next = { parentId: target.parentId, slot: target.slot, index: target.index + 1 };
     return { editor: { program, target: next }, addedId: node.id, full: false };
   }
 
@@ -5286,17 +5336,27 @@ button.program-block:disabled { cursor: default; }
     return { program, target: resolveTarget(program, next) };
   }
 
-  // A place right after the moved block goes with it.
-  function moveBlock(editor, id, delta) {
+  // Moves a block (with everything inside it) to a lang.js target, whose
+  // index counts the list after the block has been taken out. A move to the
+  // place where the block already is, or into the block itself, changes
+  // nothing. The click target stays where it was (see shiftTarget), so a
+  // move never makes the marker appear or jump.
+  function moveBlock(editor, id, target) {
     const found = lang.findNode(editor.program, id);
-    const program = lang.moveNodeBy(editor.program, id, delta);
-    if (!found || program === editor.program) return editor;
-    const target = editor.target || TOP_TARGET;
-    if (indexOf(target) !== null && sameList(target, found.parentId, found.slot) && target.index === found.index + 1) {
-      const moved = lang.findNode(program, id);
-      return { program, target: resolveTarget(program, Object.assign({}, target, { index: moved.index + 1 })) };
+    if (!found || !target) return editor;
+    if (sameList(target, found.parentId, found.slot)) {
+      const wanted = indexOf(target);
+      const last = found.siblingCount - 1;
+      const index = wanted === null ? last : Math.min(last, Math.max(0, Math.round(wanted)));
+      if (index === found.index) return editor;
     }
-    return withProgram(editor, program);
+    const program = lang.moveNode(editor.program, id, target);
+    if (program === editor.program) return editor;
+    const placed = lang.findNode(program, id);
+    let next = resolveTarget(editor.program, editor.target);
+    next = shiftTarget(next, found.parentId || null, found.slot || null, found.index, -1);
+    next = shiftTarget(next, placed.parentId || null, placed.slot || null, placed.index, 1);
+    return { program, target: resolveTarget(program, next) };
   }
 
   function setRepeatCount(editor, id, count) {
@@ -5338,6 +5398,138 @@ button.program-block:disabled { cursor: default; }
   }
 
   // ---------------------------------------------------------------------
+  // Drop slots (drag and drop, keyboard moves)
+  // ---------------------------------------------------------------------
+
+  // Room the pointer needs right of a list's left edge to count as inside
+  // that list, in pixels.
+  const INDENT_GRIP = 8;
+
+  /*
+   * Every place where a block can be dropped, in reading order (the order
+   * of the code lines): the place before each block of a list, the end of
+   * the list, and the places inside a repeat or if block between its head
+   * and its foot. Each slot is
+   *   { parentId, slot, index, depth, stacked, endOf, noop }
+   * index    the visual place in the list: 0 = before the first block,
+   *          list.length = at the end (before any block is taken out)
+   * stacked  true when only the foot of a repeat or if block separates the
+   *          slot from the one before it: the end of that block's last list
+   *          and the place right after the block. The pointer's horizontal
+   *          position decides between such slots (pickSlot).
+   * endOf    the id of the repeat or if block whose last list this slot
+   *          ends, else null
+   * noop     a drop here would change nothing: right before or right after
+   *          the dragged block, or inside it. sourceId null: no noop slots.
+   */
+  function dropSlots(program, sourceId) {
+    const out = [];
+    const source = sourceId ? lang.findNode(program, sourceId) : null;
+    function visit(list, parentId, slot, depth, inside, endOf) {
+      const own =
+        source !== null && !inside && (source.parentId || null) === parentId && (source.slot || null) === slot;
+      for (let index = 0; index <= list.length; index += 1) {
+        const previous = index > 0 ? list[index - 1] : null;
+        out.push({
+          parentId,
+          slot,
+          index,
+          depth,
+          stacked: previous !== null && lang.BLOCKS[previous.type].slots.length > 0,
+          endOf: index === list.length ? endOf : null,
+          noop: inside || (own && (index === source.index || index === source.index + 1)),
+        });
+        if (index === list.length) break;
+        const node = list[index];
+        const slots = lang.BLOCKS[node.type].slots;
+        slots.forEach((child, n) => {
+          visit(node[child] || [], node.id, child, depth + 1, inside || node.id === sourceId, n === slots.length - 1 ? node.id : null);
+        });
+      }
+    }
+    visit(program, null, null, 0, false, null);
+    return out;
+  }
+
+  /*
+   * The slot under the pointer. slots are dropSlots(...) in reading order,
+   * each measured on the screen:
+   *   y        where the slot is: the top of the block it stands before, the
+   *            bottom of the last block, or the top of an empty list's
+   *            "Vedä tähän" area
+   *   x        the left edge of the slot's list
+   *   footTop  for a slot with endOf: the top of that block's foot
+   * point is { x, y } of the pointer, in the same coordinates.
+   * Slots that only a foot separates (stacked) form one group. The group
+   * nearest to the pointer's y wins, so the whole gap between two blocks
+   * belongs to the slot between them. Inside a group the pointer on or below
+   * a block's foot means "after it", otherwise the deepest list whose left
+   * edge is at least INDENT_GRIP left of the pointer. Returns the index of
+   * the slot in slots, or -1 when there is none.
+   */
+  function pickSlot(slots, point) {
+    if (!slots || slots.length === 0) return -1;
+    const groups = [];
+    slots.forEach((slot, index) => {
+      if (index > 0 && slot.stacked) groups[groups.length - 1].push(index);
+      else groups.push([index]);
+    });
+    let best = groups[0];
+    let bestDistance = Infinity;
+    groups.forEach((group) => {
+      const ys = group.map((index) => slots[index].y);
+      const low = Math.min.apply(null, ys);
+      const high = Math.max.apply(null, ys);
+      const distance = point.y < low ? low - point.y : point.y > high ? point.y - high : 0;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = group;
+      }
+    });
+    if (best.length === 1) return best[0];
+    const open = best.filter((index) => {
+      const slot = slots[index];
+      return !(slot.endOf && typeof slot.footTop === "number" && point.y >= slot.footTop);
+    });
+    const candidates = open.length > 0 ? open : [best[best.length - 1]];
+    const inside = candidates.find((index) => slots[index].x <= point.x - INDENT_GRIP);
+    return inside !== undefined ? inside : candidates[candidates.length - 1];
+  }
+
+  /*
+   * The lang.js target of a slot for a drop: { parentId, slot, index } with
+   * the index counted after the dragged block is taken out (lang.moveNode).
+   * Returns null for a noop slot. sourceId null: a new block from the
+   * palette, the index is the slot's own.
+   */
+  function slotTarget(program, sourceId, slot) {
+    if (!slot || slot.noop) return null;
+    let index = slot.index;
+    if (sourceId) {
+      const source = lang.findNode(program, sourceId);
+      if (!source) return null;
+      const sameList = (source.parentId || null) === slot.parentId && (source.slot || null) === slot.slot;
+      if (sameList && index > source.index) index -= 1;
+    }
+    return { parentId: slot.parentId, slot: slot.slot, index };
+  }
+
+  /*
+   * A keyboard move: the target one slot up (dir -1) or down (dir 1) from
+   * the block, through the same slots a drag uses, so the block can go into
+   * and out of repeat and if blocks. null when it is already at the edge.
+   */
+  function stepTarget(program, id, dir) {
+    const slots = dropSlots(program, id);
+    const own = slots.map((slot, index) => (slot.noop ? index : -1)).filter((index) => index !== -1);
+    if (own.length === 0) return null;
+    let at = dir < 0 ? own[0] - 1 : own[own.length - 1] + 1;
+    while (at >= 0 && at < slots.length && slots[at].noop) at += dir < 0 ? -1 : 1;
+    if (at < 0 || at >= slots.length) return null;
+    return slotTarget(program, id, slots[at]);
+  }
+
+  // ---------------------------------------------------------------------
   // Edit count (fix levels)
   // ---------------------------------------------------------------------
 
@@ -5373,10 +5565,10 @@ button.program-block:disabled { cursor: default; }
    * only way the editor modes change a program, so the tests can replay a
    * fix with the very same function. Actions:
    *   { kind: "add", type }          palette click (at the editor's target)
+   *   { kind: "add", type, target }  palette block dropped at a lang.js target
    *   { kind: "remove", id }
-   *   { kind: "move", id, delta }    -1 up, 1 down
+   *   { kind: "move", id, target }   a drag or a keyboard move (see slotTarget)
    *   { kind: "count", id, count }   new repeat count
-   *   { kind: "target", target }     where the next block goes; not an edit
    *   { kind: "clear" }
    *   { kind: "replace", program }   e.g. the blocks of a hint
    * Returns { state, changed, addedId, full }.
@@ -5388,7 +5580,7 @@ button.program-block:disabled { cursor: default; }
     let nodeId = action.id === undefined ? null : action.id;
     switch (action.kind) {
       case "add": {
-        const result = addBlock(editor, action.type);
+        const result = addBlock(editor, action.type, action.target || null);
         editor = result.editor;
         addedId = result.addedId;
         full = result.full;
@@ -5399,13 +5591,11 @@ button.program-block:disabled { cursor: default; }
         editor = removeBlock(editor, action.id);
         break;
       case "move":
-        editor = moveBlock(editor, action.id, action.delta);
+        editor = moveBlock(editor, action.id, action.target);
         break;
       case "count":
         editor = setRepeatCount(editor, action.id, action.count);
         break;
-      case "target":
-        return { state: { editor: selectTarget(editor, action.target), count: state.count }, changed: false, addedId, full };
       case "clear":
         editor = clearProgram(editor);
         break;
@@ -5890,6 +6080,12 @@ button.program-block:disabled { cursor: default; }
     replaceProgram,
     selectTarget,
     sameTarget,
+    placeAfter,
+    INDENT_GRIP,
+    dropSlots,
+    pickSlot,
+    slotTarget,
+    stepTarget,
     usableProgram,
     createEditCount,
     countEdit,
@@ -6359,8 +6555,22 @@ button.program-block:disabled { cursor: default; }
     return points.join(" ");
   }
 
-  // Icon shapes on a 24 x 24 grid. "fill" icons are filled, the rest are strokes.
+  // Icon shapes on a 24 x 24 grid (or their own viewBox). "fill" icons are
+  // filled, the rest are strokes.
   const ICONS = {
+    // The grip of a block that can be dragged: six dots, 2 x 3.
+    grip: {
+      fill: true,
+      viewBox: "0 0 6 14",
+      shapes: [
+        ["circle", { cx: 1.5, cy: 2, r: 1.4 }],
+        ["circle", { cx: 4.5, cy: 2, r: 1.4 }],
+        ["circle", { cx: 1.5, cy: 7, r: 1.4 }],
+        ["circle", { cx: 4.5, cy: 7, r: 1.4 }],
+        ["circle", { cx: 1.5, cy: 12, r: 1.4 }],
+        ["circle", { cx: 4.5, cy: 12, r: 1.4 }],
+      ],
+    },
     play: { fill: true, shapes: [["polygon", { points: "7,4.5 20,12 7,19.5" }]] },
     stop: { fill: true, shapes: [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }]] },
     reset: {
@@ -6375,7 +6585,6 @@ button.program-block:disabled { cursor: default; }
         ["polyline", { points: "13 6 19 12 13 18" }],
       ],
     },
-    up: { shapes: [["polyline", { points: "6 15 12 9 18 15" }]] },
     down: { shapes: [["polyline", { points: "6 9 12 15 18 9" }]] },
     close: {
       shapes: [
@@ -6452,14 +6661,6 @@ button.program-block:disabled { cursor: default; }
         ["polyline", { points: "8.5 13.8 7 22 12 19.5 17 22 15.5 13.8" }],
       ],
     },
-    // "After this block": an arrow that goes down past a block and turns right.
-    after: {
-      shapes: [
-        ["rect", { x: 4, y: 3.5, width: 10, height: 6, rx: 1.5 }],
-        ["polyline", { points: "7 9.5 7 17 19 17" }],
-        ["polyline", { points: "15.5 13.5 19 17 15.5 20.5" }],
-      ],
-    },
     // A speaker with sound waves, and the same speaker with a cross.
     soundOn: {
       shapes: [
@@ -6495,7 +6696,7 @@ button.program-block:disabled { cursor: default; }
     const def = ICONS[name];
     const node = svg("svg", {
       class: "icon" + (def.fill ? " icon--fill" : "") + (className ? " " + className : ""),
-      viewBox: "0 0 24 24",
+      viewBox: def.viewBox || "0 0 24 24",
       width: 20,
       height: 20,
       "aria-hidden": "true",
@@ -7014,39 +7215,366 @@ button.program-block:disabled { cursor: default; }
 </script>
 <script>
 /*
+ * RoboRata drag: moves a block with the mouse or the trackpad, on Pointer
+ * Events (no HTML5 drag and drop, no library). It only follows the pointer;
+ * the program view (ui-editor.js) says what can be dragged, where it would
+ * land and what a drop does.
+ *
+ *   ui.drag.create(options)   { watch, cancel, isActive }
+ *     options.area        a persistent element: it takes the pointer capture
+ *                         and scrolls when the pointer is near its top or
+ *                         bottom edge (the page scrolls too when it can)
+ *     options.canStart(source)   false: no drag (e.g. the robot is running)
+ *     options.onStart(source)    the drag passed the threshold
+ *     options.onMove(point, source)   every animation frame, point = {x, y}
+ *     options.onDrop(point, source)   the button was released; true when the
+ *                         program changed, false when the block goes back
+ *     options.onEnd(source)      after a drop or a cancel, always
+ *   watch(element, describe)  pointerdown on the element (a persistent one,
+ *                         because the program view is drawn again after every
+ *                         change) asks describe(event) for a source
+ *                         { element, ghost() } or null.
+ *   cancel()              ends a drag at once and leaves the program as it
+ *                         was: a render during a drag calls it
+ *
+ * A drag starts only after THRESHOLD pixels of movement, so a plain click is
+ * still a click. pointerdown is not prevented, so a mouse press still
+ * focuses a block and a palette button still looks pressed. While dragging a
+ * ghost copy of the block (position fixed, no pointer events) follows the
+ * pointer. Escape, pointercancel, a lost pointer capture or a window blur
+ * cancel; the ghost flies back only when motion is allowed. The click the
+ * browser fires after the release is swallowed, so a palette block is not
+ * added twice and a button under the pointer is not pressed. Only that
+ * click: a new pointerdown starts a click of its own and ends the guard,
+ * and SWALLOW_MS is a backstop for a release that fired no click at all
+ * (the pressed node was drawn again).
+ *
+ *   ui.drag.createClickGuard(now)   { arm, pointerDown, click } the logic
+ *                         of that guard with an injected clock, for the tests
+ *
+ * Classic script: attaches to globalThis.RoboRata.ui.drag.
+ */
+(function (root) {
+  "use strict";
+
+  const RoboRata = root.RoboRata;
+  const ui = RoboRata.ui;
+  const doc = root.document;
+
+  const THRESHOLD = 6;
+  // Auto-scroll: the zone at the edges and the fastest step per frame.
+  const EDGE = 40;
+  const MAX_STEP = 16;
+  // Backstop: how long after a drag's release its click may still come.
+  const SWALLOW_MS = 400;
+  const RETURN_MS = 180;
+
+  /*
+   * Swallows the one click that belongs to a drag's release. arm() at the
+   * release; click(byPointer) returns true when that click is to be
+   * swallowed (once). pointerDown() ends the guard, because a real click
+   * always starts with its own pointerdown, and so does a click from the
+   * keyboard (byPointer false). now() gives the time in milliseconds.
+   */
+  function createClickGuard(now) {
+    let until = 0;
+    return {
+      arm() {
+        until = now() + SWALLOW_MS;
+      },
+      pointerDown() {
+        until = 0;
+      },
+      click(byPointer) {
+        const swallow = byPointer !== false && until !== 0 && now() <= until;
+        until = 0;
+        return swallow;
+      },
+    };
+  }
+
+  const clickGuard = createClickGuard(() => Date.now());
+  doc.addEventListener("pointerdown", () => clickGuard.pointerDown(), true);
+  doc.addEventListener(
+    "click",
+    (event) => {
+      // detail 0: Enter or Space on a button, not a pointer.
+      if (!clickGuard.click(event.detail !== 0)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true
+  );
+
+  function reducedMotion() {
+    return typeof root.matchMedia === "function" && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  // Steps to scroll when the pointer is `inside` pixels from an edge.
+  function edgeStep(inside) {
+    if (inside >= EDGE) return 0;
+    return Math.ceil((MAX_STEP * (EDGE - Math.max(inside, 0))) / EDGE);
+  }
+
+  function create(options) {
+    const area = options.area;
+    let pending = null;
+    let drag = null;
+    // The pointer of a cancelled drag is still down: swallow its click too.
+    let releaseOf = null;
+
+    function listen(on) {
+      const method = on ? "addEventListener" : "removeEventListener";
+      root[method]("pointermove", onPointerMove, true);
+      root[method]("pointerup", onPointerUp, true);
+      root[method]("pointercancel", onPointerCancel, true);
+      root[method]("keydown", onKeyDown, true);
+      root[method]("blur", onBlur);
+      area[method]("lostpointercapture", onLostCapture);
+    }
+
+    function watch(element, describe) {
+      element.addEventListener("pointerdown", (event) => {
+        if (pending || drag || event.button !== 0 || !event.isPrimary) return;
+        const source = describe(event);
+        if (!source || !options.canStart(source)) return;
+        pending = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, source };
+        releaseOf = null;
+        listen(true);
+      });
+    }
+
+    function placeGhost() {
+      drag.ghost.style.transform = "translate(" + (drag.x - drag.offsetX) + "px, " + (drag.y - drag.offsetY) + "px)";
+    }
+
+    function begin(event) {
+      const source = pending.source;
+      const box = source.element.getBoundingClientRect();
+      const ghost = source.ghost();
+      ghost.classList.add("drag-ghost");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.minWidth = Math.round(Math.min(box.width, 420)) + "px";
+      drag = {
+        pointerId: pending.pointerId,
+        source,
+        ghost,
+        home: box,
+        offsetX: pending.x - box.left,
+        offsetY: pending.y - box.top,
+        x: event.clientX,
+        y: event.clientY,
+        frame: null,
+      };
+      pending = null;
+      placeGhost();
+      doc.body.appendChild(ghost);
+      doc.documentElement.classList.add("is-dragging-block");
+      try {
+        area.setPointerCapture(drag.pointerId);
+      } catch (error) {
+        // Without capture the window listeners still follow the pointer.
+      }
+      options.onStart(source);
+      tick();
+    }
+
+    function autoScroll() {
+      const box = area.getBoundingClientRect();
+      const across = drag.x >= box.left && drag.x <= box.right;
+      if (across && area.scrollHeight > area.clientHeight + 1) {
+        const up = edgeStep(drag.y - box.top);
+        const down = edgeStep(box.bottom - drag.y);
+        if (drag.y < box.top + EDGE && up > 0) area.scrollTop -= up;
+        else if (drag.y > box.bottom - EDGE && down > 0) area.scrollTop += down;
+      }
+      const page = doc.scrollingElement || doc.documentElement;
+      if (page.scrollHeight > root.innerHeight + 1) {
+        if (drag.y < EDGE) root.scrollBy(0, -edgeStep(drag.y));
+        else if (drag.y > root.innerHeight - EDGE) root.scrollBy(0, edgeStep(root.innerHeight - drag.y));
+      }
+    }
+
+    function tick() {
+      if (!drag) return;
+      autoScroll();
+      options.onMove({ x: drag.x, y: drag.y }, drag.source);
+      drag.frame = root.requestAnimationFrame(tick);
+    }
+
+    // Ends the drag state and gives back what it held. Returns the drag.
+    function stop() {
+      const ended = drag;
+      drag = null;
+      if (ended.frame !== null) root.cancelAnimationFrame(ended.frame);
+      doc.documentElement.classList.remove("is-dragging-block");
+      try {
+        if (area.hasPointerCapture(ended.pointerId)) area.releasePointerCapture(ended.pointerId);
+      } catch (error) {
+        // Already released.
+      }
+      return ended;
+    }
+
+    function removeGhost(ended, animate) {
+      const ghost = ended.ghost;
+      const home = ended.source.element;
+      if (!animate || reducedMotion() || !home.isConnected) {
+        ghost.remove();
+        return;
+      }
+      const box = home.getBoundingClientRect();
+      ghost.classList.add("is-returning");
+      ghost.style.transform = "translate(" + box.left + "px, " + box.top + "px)";
+      root.setTimeout(() => ghost.remove(), RETURN_MS);
+    }
+
+    // animate: the ghost flies back to where the block was.
+    function cancelDrag(animate, stillDown) {
+      if (pending) {
+        pending = null;
+        listen(false);
+        return;
+      }
+      if (!drag) return;
+      const ended = stop();
+      removeGhost(ended, animate);
+      if (stillDown) {
+        // Keep listening for the release, so its click can be swallowed.
+        releaseOf = ended.pointerId;
+      } else {
+        listen(false);
+        clickGuard.arm();
+      }
+      options.onEnd(ended.source);
+    }
+
+    function onPointerMove(event) {
+      if (pending && event.pointerId === pending.pointerId) {
+        if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >= THRESHOLD) begin(event);
+        return;
+      }
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      event.preventDefault();
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      placeGhost();
+    }
+
+    function onPointerUp(event) {
+      if (releaseOf !== null && event.pointerId === releaseOf) {
+        releaseOf = null;
+        listen(false);
+        clickGuard.arm();
+        return;
+      }
+      if (pending && event.pointerId === pending.pointerId) {
+        // A plain click: the browser's click event does the job.
+        pending = null;
+        listen(false);
+        return;
+      }
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      const ended = stop();
+      listen(false);
+      clickGuard.arm();
+      const dropped = options.onDrop({ x: ended.x, y: ended.y }, ended.source);
+      removeGhost(ended, !dropped);
+      options.onEnd(ended.source);
+    }
+
+    function onPointerCancel(event) {
+      if (releaseOf !== null && event.pointerId === releaseOf) {
+        releaseOf = null;
+        listen(false);
+        return;
+      }
+      if ((pending && event.pointerId === pending.pointerId) || (drag && event.pointerId === drag.pointerId)) {
+        cancelDrag(false, false);
+      }
+    }
+
+    function onLostCapture(event) {
+      if (drag && event.pointerId === drag.pointerId) cancelDrag(false, true);
+    }
+
+    function onKeyDown(event) {
+      if (event.key !== "Escape" || !drag) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelDrag(true, true);
+    }
+
+    function onBlur() {
+      cancelDrag(false, false);
+    }
+
+    return {
+      watch,
+      cancel() {
+        cancelDrag(false, true);
+      },
+      isActive() {
+        return drag !== null;
+      },
+    };
+  }
+
+  ui.drag = { THRESHOLD, SWALLOW_MS, create, createClickGuard };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/*
  * RoboRata editor parts: the block palette, the program as blocks and the
- * code view. They only draw and report clicks; the mode that owns them keeps
- * the editor state (see ui-model.js) and calls render again after a change.
+ * code view. They only draw and report what the pupils do; the mode that
+ * owns them keeps the editor state (see ui-model.js) and calls render again
+ * after a change.
  *
  *   ui.editor.blockFace(node)          label + code of one block
  *   ui.editor.blockChips(program)      read-only blocks, e.g. inside a hint
  *   ui.editor.createPalette(handlers)  { element, render, setDisabled, focusFirst }
- *   ui.editor.createProgramView(...)   { element, render, mark, reveal }
+ *   ui.editor.createProgramView(...)   { element, render, mark, reveal, acceptFrom }
  *   ui.editor.createCodeView()         { element, render, mark, lines }
  *
  * The program view renders the AST recursively. A simple command is one row.
  * A repeat or if block is a C shape in its own colour: a head, one body per
  * slot behind a coloured rail, a "muuten" bar before the else body and a
- * foot. The tools of a block (up, down, remove) sit at the right end of its
- * row or head, so they line up at every depth.
+ * foot. The remove tool (×) sits at the right end of a row or head, so it
+ * lines up at every depth and stays away from where a block is grabbed. An
+ * editable block shows a six-dot grip at its left edge (a head: in its
+ * face, so the drag ghost shows it too); read-only blocks have none.
  *
- * Where the next palette click lands (the insertion target) is shown as soon
- * as the program has a repeat or if block, or a block is selected: the marker
- * line sits at the target place, every other list offers a "Lisää tähän"
- * button and a click anywhere on a body selects it.
+ * Drag and drop (ui-drag.js): a block of the program is dragged by the
+ * block itself (a repeat or if block by its head, not by its count buttons
+ * or ×) and a palette block by its button (acceptFrom wires the palette).
+ * While dragging, every empty body opens as a "Vedä tähän" area, the source
+ * row is dimmed and one drop line shows the place: each frame the view
+ * measures every slot of model.dropSlots and model.pickSlot picks one. A
+ * drop next to the block's own place, or outside the program, changes
+ * nothing. A full program shows no line. A render during a drag cancels it.
  *
- * A simple block in an editable program is a button: a click (or Enter)
- * chooses the place right after it, so the next palette click inserts
- * there; a second click goes back to the end of the list. A repeat or if
- * block has its own "after" tool for the same, because a click on its head
- * means "inside it". The marker then stands right after the block.
+ * A palette click adds at the insertion target of the editor state. One
+ * passive marker ("Uudet palikat tulevat tähän") shows that place as soon as
+ * the program has a repeat or if block, or the target is inside a list. A
+ * click on the program's background, outside every block, sets it back to
+ * the end of the program. Nothing else chooses the place by clicking, and a
+ * move or a dropped simple block leaves it where it was (ui-model.js), so
+ * the marker never appears or jumps because of a move. While dragging the
+ * marker is hidden but keeps its space (no row moves under the pointer); in
+ * an empty body the "Vedä tähän" area takes its place.
+ *
+ * Keyboard: a block of the program can be focused. Alt+ArrowUp / ArrowDown
+ * moves it one slot (through the same slots as a drag) and Delete or
+ * Backspace removes it.
  *
  * Typing effect (world 5): render(view) with view.typing staggers the rows
  * and createCodeView().render(program, { typing: true }) types the lines one
  * after the other. Only CSS animations, so prefers-reduced-motion turns it
- * off. TYPE_STEP_MS is the delay per line.
+ * off. TYPE_STEP_MS is the delay per line. No drag starts while typing.
  *
- * Classic script: attaches to globalThis.RoboRata.ui.editor.
+ * Classic script: attaches to globalThis.RoboRata.ui.editor. Needs ui-drag.js.
  */
 (function (root) {
   "use strict";
@@ -7153,24 +7681,50 @@ button.program-block:disabled { cursor: default; }
   // Program view
   // -------------------------------------------------------------------
 
+  let helpCount = 0;
+
   /*
-   * handlers:
-   *   onMove(id, delta)   onRemove(id)   onCount(id, count)
-   *   onTarget(target)    onEmpty()  focus moved out because the list is empty
-   * render(view) with view = { program, target, editable, readOnly }.
+   * handlers (all optional):
+   *   onDrop(action)     a drop: { kind: "add", type, target } or
+   *                      { kind: "move", id, target }; returns true when the
+   *                      program changed
+   *   onFull()           a palette block was dropped on a full program
+   *   onStep(id, dir)    Alt+ArrowUp (-1) / Alt+ArrowDown (1) on a block
+   *   onRemove(id)       × or Delete on a block
+   *   onCount(id, count)
+   *   onTop()            a click on the program's own background, outside
+   *                      every block: the next palette click goes to the end
+   *   onEmpty()          focus moved out because the list is empty
+   * render(view) with view = { program, target, editable, readOnly, typing }.
    * readOnly draws the program for reading only (the "predict" mode): no
-   * tools, no insertion targets and the repeat count without its buttons.
+   * tools, no marker, nothing to drag and the repeat count without its
+   * buttons.
    * mark({ activeId, crashId, notes }) highlights the running block and the
    * block the robot crashed on. notes is { nodeId: note } from
    * ui.model.runNotes: a repeat shows its round, an if shows what the robot
    * found and dims the branch that is skipped.
+   * acceptFrom(paletteElement) lets the palette's blocks be dragged here.
    */
-  function createProgramView(handlers) {
+  function createProgramView(handlersIn) {
+    const handlers = Object.assign(
+      { onDrop: () => false, onFull() {}, onStep() {}, onRemove() {}, onCount() {}, onTop() {}, onEmpty() {} },
+      handlersIn
+    );
     const scroller = el("div", { class: "program-scroll" });
+    helpCount += 1;
+    const helpId = "program-key-help-" + helpCount;
+    const help = el("p", { id: helpId, class: "visually-hidden", text: text.program.keyHelp });
+    const line = el("div", { class: "drop-line", hidden: true, "aria-hidden": "true" });
     let rows = {};
+    let lists = {};
     let order = [];
     let marks = { activeId: null, crashId: null, notes: {} };
-    let current = { program: [], target: model.TOP_TARGET, editable: true, showTargets: false };
+    let current = { program: [], target: model.TOP_TARGET, editable: false, readOnly: true, showTargets: false };
+    let over = null;
+
+    function listKey(parentId, slot) {
+      return (parentId || "") + "|" + (slot || "");
+    }
 
     function toolButton(action, node, label, iconName, disabled, onClick) {
       return el(
@@ -7189,22 +7743,39 @@ button.program-block:disabled { cursor: default; }
       );
     }
 
-    function rowTools(node, index, siblings, view, first) {
+    function rowTools(node, view) {
       if (view.readOnly) return null;
-      const label = lang.blockLabel(node);
-      const locked = !view.editable;
       return el(
         "div",
         { class: "row-tools" },
-        first || null,
-        toolButton("up", node, text.program.moveUp(label), "up", locked || index === 0, () =>
-          handlers.onMove(node.id, -1)
-        ),
-        toolButton("down", node, text.program.moveDown(label), "down", locked || index === siblings - 1, () =>
-          handlers.onMove(node.id, 1)
-        ),
-        toolButton("remove", node, text.program.remove(label), "close", locked, () => handlers.onRemove(node.id))
+        toolButton("remove", node, text.program.remove(lang.blockLabel(node)), "close", !view.editable, () =>
+          handlers.onRemove(node.id)
+        )
       );
+    }
+
+    // The six-dot grip at the left edge of a block that can be dragged. Only
+    // a cue: the whole block (a head: all but its buttons) is grabbed.
+    function grip(view) {
+      return view.readOnly ? null : icon("grip", "block-grip");
+    }
+
+    function gripClass(view) {
+      return view.readOnly ? "" : " has-grip";
+    }
+
+    // The focusable part of a block, which is also what a drag grabs.
+    function handleProps(node, view, className) {
+      const props = { class: className, dataset: { nodeId: node.id } };
+      if (view.readOnly) return props;
+      return Object.assign(props, {
+        id: "block-" + node.id + "-block",
+        tabindex: "0",
+        role: "group",
+        "aria-label": lang.blockLabel(node),
+        "aria-describedby": helpId,
+        dataset: { action: "block", nodeId: node.id },
+      });
     }
 
     // "toista [-] 4 [+] kertaa" with the code after it.
@@ -7245,53 +7816,13 @@ button.program-block:disabled { cursor: default; }
       ];
     }
 
-    function choose(target) {
-      if (!current.editable || model.sameTarget(current.target, target)) return;
-      handlers.onTarget(target);
-    }
-
-    // A click on a body, a head or a bar selects it. Buttons inside keep
-    // their own job.
-    function selectOnClick(element, target) {
-      element.addEventListener("click", (event) => {
-        if (event.target.closest("button")) return;
-        event.stopPropagation();
-        choose(target);
-      });
-    }
-
-    function markerRow() {
+    // alone: the marker is the only row of an empty list. While dragging
+    // that list shows only its "Vedä tähän" area, at about the same height.
+    function markerRow(alone) {
       return el(
         "li",
-        { class: "target-row is-active" },
-        el("span", { class: "target-marker" }, icon("next"), el("span", { text: text.program.targetActive }))
-      );
-    }
-
-    // The end of a list: the marker when the list is the target, otherwise a
-    // button that makes it the target.
-    function targetRow(target, state, view) {
-      if (state.active) return markerRow();
-      const top = target.parentId === null;
-      return el(
-        "li",
-        { class: "target-row" },
-        el(
-          "button",
-          {
-            type: "button",
-            class: "target-btn" + (top ? " target-btn--end" : "") + (state.empty ? " target-btn--empty" : ""),
-            dataset: { targetParent: target.parentId === null ? "" : target.parentId, targetSlot: target.slot || "" },
-            "aria-label": state.label || null,
-            disabled: !view.editable,
-            onClick(event) {
-              event.stopPropagation();
-              choose(target);
-            },
-          },
-          icon("plus"),
-          el("span", { text: top ? text.program.targetEnd : text.program.targetHere })
-        )
+        { class: "insert-row" + (alone ? " insert-row--alone" : "") },
+        el("span", { class: "insert-marker" }, icon("next"), el("span", { text: text.program.targetActive }))
       );
     }
 
@@ -7305,45 +7836,37 @@ button.program-block:disabled { cursor: default; }
       return typeof target.index === "number" ? Math.min(target.index, list.length) : list.length;
     }
 
-    // The rows of one list with the marker at its place. endRow(active) gives
-    // the row at the end of the list, or null.
-    function renderItems(list, place, view, endRow) {
+    // The rows of one list with the marker at its place, and the "Vedä
+    // tähän" area of an empty list (shown only while dragging).
+    function renderList(list, place, view, depth) {
       const at = markerAt(list, place, view);
-      const chosen = at !== -1 && typeof view.target.index === "number";
       const items = [];
       list.forEach((child, childIndex) => {
         if (at === childIndex) items.push(markerRow());
-        items.push(renderNode(child, childIndex, list.length, view, place, chosen && at === childIndex + 1));
+        items.push(renderNode(child, view, depth));
       });
-      const end = endRow(at === list.length);
-      if (end) items.push(end);
-      return items;
+      const dropArea = list.length === 0 && !view.readOnly && place.parentId !== null;
+      if (at === list.length) items.push(markerRow(dropArea));
+      if (dropArea) {
+        items.push(el("li", { class: "drop-here", text: text.program.dropHere }));
+      }
+      const ol = el("ol", { class: "program-list" + (place.parentId === null ? "" : " program-list--nested") }, items);
+      lists[listKey(place.parentId, place.slot)] = ol;
+      return { ol, marked: at !== -1 };
     }
 
-    // The "after" tool of a repeat or if block: the next palette click
-    // inserts right after the whole block. A second click goes back to the
-    // end of the list, like a click on a simple block.
-    function afterTool(node, index, view, place, selected) {
-      const after = { parentId: place.parentId, slot: place.slot, index: index + 1 };
-      const end = { parentId: place.parentId, slot: place.slot, index: null };
-      const button = toolButton("after", node, text.program.selectAfter(lang.blockLabel(node)), "after", !view.editable, () =>
-        choose(selected ? end : after)
-      );
-      button.classList.add("tool-btn--after");
-      button.setAttribute("aria-pressed", selected ? "true" : "false");
-      button.title = text.program.afterTitle;
-      if (selected) button.classList.add("is-selected");
-      return button;
-    }
-
-    function renderContainer(node, index, siblings, view, place, selected) {
+    function renderContainer(node, view, depth) {
       const meta = lang.BLOCKS[node.type];
-      const label = lang.blockLabel(node);
       const flag = el("span", { class: "block-flag", text: text.program.crashFlag, hidden: true });
       const note = el("span", { class: "block-note block-note--" + node.type });
-      const face = el("div", { class: "cblock-face" }, node.type === "repeat" ? repeatFace(node, view) : blockFace(node), flag);
-      const tools = rowTools(node, index, siblings, view, view.readOnly ? null : afterTool(node, index, view, place, selected));
-      const head = el("div", { class: "cblock-head" }, face, note, tools);
+      const face = el(
+        "div",
+        { class: "cblock-face" + gripClass(view) },
+        grip(view),
+        node.type === "repeat" ? repeatFace(node, view) : blockFace(node),
+        flag
+      );
+      const head = el("div", handleProps(node, view, "cblock-head" + gripClass(view)), face, note, rowTools(node, view));
       const block = el("div", { class: blockClass(node.type) + " cblock" }, head);
       const parts = {};
 
@@ -7351,123 +7874,58 @@ button.program-block:disabled { cursor: default; }
         const list = node[slot] || [];
         // Read-only blocks match the code, which has no "else" when it is empty.
         if (view.readOnly && slotIndex > 0 && list.length === 0) return;
-        const target = { parentId: node.id, slot, index: null };
-        const active = markerAt(list, { parentId: node.id, slot }, view) !== -1;
-        const isElse = slotIndex > 0;
-        const targetLabel = isElse ? text.program.targetElse(label) : text.program.targetInto(label);
-        const body = el("div", { class: "cblock-body" + (active ? " is-target" : ""), dataset: { slot } });
+        const { ol, marked } = renderList(list, { parentId: node.id, slot }, view, depth + 1);
+        const body = el("div", { class: "cblock-body", dataset: { slot } }, ol);
         parts[slot] = [body];
-
-        if (slotIndex === 0) selectOnClick(head, target);
-        if (isElse) {
-          // An empty else part stays one line: the bar carries the button.
-          const collapsed = list.length === 0 && !active;
+        if (slotIndex > 0) {
           const bar = el("div", { class: "cblock-else" }, elseFace(meta));
-          if (collapsed) {
-            if (!view.readOnly) bar.appendChild(targetRowButton(target, targetLabel, view));
-            body.hidden = true;
-          }
-          selectOnClick(bar, target);
+          // An empty else part stays one line; it opens while a block is dragged.
+          if (list.length === 0 && !marked) body.classList.add("is-collapsed");
           block.appendChild(bar);
           parts[slot].push(bar);
         }
-
-        const items = renderItems(list, { parentId: node.id, slot }, view, (atEnd) =>
-          view.readOnly ? null : targetRow(target, { active: atEnd, empty: list.length === 0, label: targetLabel }, view)
-        );
-        body.appendChild(el("ol", { class: "program-list program-list--nested" }, items));
-        selectOnClick(body, target);
         block.appendChild(body);
       });
-      block.appendChild(el("div", { class: "cblock-foot" }));
+      const foot = el("div", { class: "cblock-foot" });
+      block.appendChild(foot);
 
-      const row = el(
-        "li",
-        { class: "program-row program-row--container" + (selected ? " is-selected" : ""), dataset: { nodeId: node.id } },
-        block
-      );
-      rows[node.id] = { row, flag, note, anchor: head, parts };
+      const row = el("li", { class: "program-row program-row--container", dataset: { nodeId: node.id } }, block);
+      rows[node.id] = { row, flag, note, anchor: head, handle: head, foot, parts };
       return row;
     }
 
-    // The compact button on the "muuten" bar of an empty else part.
-    function targetRowButton(target, label, view) {
-      return el(
-        "button",
-        {
-          type: "button",
-          class: "target-btn target-btn--bar",
-          dataset: { targetParent: target.parentId, targetSlot: target.slot },
-          "aria-label": label,
-          disabled: !view.editable,
-          onClick(event) {
-            event.stopPropagation();
-            choose(target);
-          },
-        },
-        icon("plus"),
-        el("span", { text: text.program.targetHere })
-      );
-    }
-
-    // place = { parentId, slot } of the list; selected: the marker stands
-    // right after this block.
-    function renderNode(node, index, siblings, view, place, selected) {
+    function renderNode(node, view, depth) {
       order.push(node.id);
-      if (lang.BLOCKS[node.type].slots.length > 0) return renderContainer(node, index, siblings, view, place, selected);
+      if (lang.BLOCKS[node.type].slots.length > 0) return renderContainer(node, view, depth);
       const flag = el("span", { class: "block-flag", text: text.program.crashFlag, hidden: true });
-      let block;
-      if (view.readOnly) {
-        block = el("div", { class: blockClass(node.type) + " program-block" }, blockFace(node), flag);
-      } else {
-        const after = { parentId: place.parentId, slot: place.slot, index: index + 1 };
-        const end = { parentId: place.parentId, slot: place.slot, index: null };
-        block = el(
-          "button",
-          {
-            type: "button",
-            id: "block-" + node.id + "-select",
-            class: blockClass(node.type) + " program-block" + (selected ? " is-selected" : ""),
-            dataset: { action: "select", nodeId: node.id },
-            "aria-pressed": selected ? "true" : "false",
-            "aria-label": text.program.selectAfter(lang.blockLabel(node)),
-            title: text.program.selectTitle,
-            disabled: !view.editable,
-            onClick(event) {
-              event.stopPropagation();
-              choose(selected ? end : after);
-            },
-          },
-          blockFace(node),
-          flag
-        );
-      }
-      const row = el(
-        "li",
-        { class: "program-row", dataset: { nodeId: node.id } },
-        block,
-        rowTools(node, index, siblings, view)
+      const block = el(
+        "div",
+        handleProps(node, view, blockClass(node.type) + " program-block" + gripClass(view)),
+        grip(view),
+        blockFace(node),
+        flag
       );
-      rows[node.id] = { row, flag, note: null, anchor: row, parts: {} };
+      const row = el("li", { class: "program-row", dataset: { nodeId: node.id } }, block, rowTools(node, view));
+      rows[node.id] = { row, flag, note: null, anchor: row, handle: block, foot: null, parts: {} };
       return row;
     }
 
     function focusAfterRender(focus) {
-      function button(id, action) {
+      function target(id, action) {
         const found = id ? doc.getElementById("block-" + id + "-" + action) : null;
         return found && !found.disabled ? found : null;
       }
-      // The same button again; when its block is gone, the block that took its place.
+      // The same element again; when its block is gone, the block that took its place.
       const kept = Boolean(rows[focus.id]);
       const id = kept ? focus.id : order[Math.min(Math.max(focus.position, 0), order.length - 1)];
       if (!id) {
         handlers.onEmpty();
         return;
       }
-      const opposite = { up: "down", down: "up", fewer: "more", more: "fewer", after: "remove" };
-      const wanted = kept ? [focus.action, opposite[focus.action], "remove"] : ["remove"];
+      const opposite = { fewer: "more", more: "fewer" };
+      const wanted = kept ? [focus.action, opposite[focus.action], "block"] : ["block"];
       for (let i = 0; i < wanted.length; i += 1) {
-        const next = wanted[i] ? button(id, wanted[i]) : null;
+        const next = wanted[i] ? target(id, wanted[i]) : null;
         if (next) {
           next.focus();
           return;
@@ -7494,6 +7952,7 @@ button.program-block:disabled { cursor: default; }
     }
 
     function render(view) {
+      dragger.cancel();
       const active = doc.activeElement;
       const focus =
         active && scroller.contains(active) && active.dataset.nodeId
@@ -7509,41 +7968,209 @@ button.program-block:disabled { cursor: default; }
       current = Object.assign({ showTargets: hasContainer || placed }, view);
 
       rows = {};
+      lists = {};
       order = [];
       clear(scroller);
       scroller.classList.toggle("is-locked", !view.editable);
       scroller.classList.toggle("is-read-only", Boolean(view.readOnly));
-      scroller.classList.toggle("has-targets", current.showTargets);
       scroller.classList.toggle("is-typing", Boolean(view.typing));
+      if (!view.readOnly) scroller.appendChild(help);
+      const top = renderList(view.program, { parentId: null, slot: null }, current, 0).ol;
       if (view.program.length === 0) {
-        scroller.appendChild(el("p", { class: "program-empty", text: text.program.empty }));
-      } else {
-        const items = renderItems(view.program, { parentId: null, slot: null }, current, (atEnd) =>
-          current.showTargets ? targetRow(model.TOP_TARGET, { active: atEnd, empty: false, label: null }, current) : null
-        );
-        scroller.appendChild(el("ol", { class: "program-list" }, items));
+        top.classList.add("is-empty");
+        top.appendChild(el("li", { class: "program-empty", text: text.program.empty }));
       }
+      scroller.appendChild(top);
       if (view.typing) {
         // Each block appears together with its first code line.
-        lang.toCode(view.program).lines.forEach((line, index) => {
-          const entry = rows[line.nodeId];
-          if (entry && (line.part === "statement" || line.part === "open")) entry.row.style.setProperty("--i", String(index));
+        lang.toCode(view.program).lines.forEach((codeLine, index) => {
+          const entry = rows[codeLine.nodeId];
+          if (entry && (codeLine.part === "statement" || codeLine.part === "open")) entry.row.style.setProperty("--i", String(index));
         });
       }
       applyMarks();
       if (focus && view.editable) focusAfterRender(focus);
     }
 
-    // A click on the main program outside every repeat and if block.
+    // ----- drag and drop ----------------------------------------------
+
+    function draggable() {
+      return current.editable && !current.readOnly && !current.typing;
+    }
+
+    function full() {
+      return lang.countBlocks(current.program) >= model.MAX_BLOCKS;
+    }
+
+    function ghostOf(element, kind) {
+      const copy = element.cloneNode(true);
+      [copy].concat(Array.prototype.slice.call(copy.querySelectorAll("[id]"))).forEach((node) => node.removeAttribute("id"));
+      copy.removeAttribute("tabindex");
+      copy.removeAttribute("role");
+      copy.removeAttribute("aria-label");
+      copy.removeAttribute("aria-describedby");
+      if (kind) copy.className = blockClass(kind) + " drag-ghost--container";
+      if (copy.querySelector(".block-grip")) copy.classList.add("has-grip");
+      return copy;
+    }
+
+    const dragger = ui.drag.create({
+      area: scroller,
+      canStart: draggable,
+      onStart(source) {
+        scroller.classList.add("is-dragging");
+        if (source.id && rows[source.id]) rows[source.id].row.classList.add("is-drag-source");
+      },
+      onMove(point, source) {
+        show(slotAt(point, source));
+      },
+      onDrop(point, source) {
+        const slot = slotAt(point, source);
+        show(null);
+        if (!slot) {
+          if (source.type && full() && inside(point)) handlers.onFull();
+          return false;
+        }
+        const target = model.slotTarget(current.program, source.id || null, slot);
+        if (!target) return false;
+        const action = source.id ? { kind: "move", id: source.id, target } : { kind: "add", type: source.type, target };
+        return Boolean(handlers.onDrop(action));
+      },
+      onEnd(source) {
+        show(null);
+        scroller.classList.remove("is-dragging");
+        if (source.id && rows[source.id]) rows[source.id].row.classList.remove("is-drag-source");
+      },
+    });
+
+    // A block of the program: the block itself, or the head of a repeat or
+    // if block. Never its buttons.
+    dragger.watch(scroller, (event) => {
+      if (!draggable() || event.target.closest("button, .stepper")) return null;
+      const handle = event.target.closest(".program-block, .cblock-head");
+      if (!handle || !handle.dataset.nodeId || !rows[handle.dataset.nodeId]) return null;
+      const id = handle.dataset.nodeId;
+      const found = lang.findNode(current.program, id);
+      if (!found) return null;
+      const kind = lang.BLOCKS[found.node.type].slots.length > 0 ? found.node.type : null;
+      return {
+        id,
+        element: handle,
+        ghost: () => (kind ? ghostOf(handle.querySelector(".cblock-face"), kind) : ghostOf(handle, null)),
+      };
+    });
+
+    function acceptFrom(paletteElement) {
+      dragger.watch(paletteElement, (event) => {
+        const button = event.target.closest(".palette-block");
+        if (!button || button.disabled || !draggable()) return null;
+        return { type: button.dataset.type, element: button, ghost: () => ghostOf(button, null) };
+      });
+    }
+
+    function inside(point) {
+      const box = scroller.getBoundingClientRect();
+      const margin = 8;
+      return (
+        point.x >= box.left - margin && point.x <= box.right + margin && point.y >= box.top - margin && point.y <= box.bottom + margin
+      );
+    }
+
+    // Every slot of model.dropSlots with its place on the screen.
+    function measure(slots) {
+      const lefts = new Map();
+      const listOf = (slot) => {
+        if (slot.parentId === null) return current.program;
+        const found = lang.findNode(current.program, slot.parentId);
+        return found ? found.node[slot.slot] || [] : [];
+      };
+      return slots.map((slot) => {
+        const ol = lists[listKey(slot.parentId, slot.slot)];
+        if (!ol) return null;
+        const box = ol.getBoundingClientRect();
+        if (!lefts.has(ol)) lefts.set(ol, box.left + (parseFloat(root.getComputedStyle(ol).paddingLeft) || 0));
+        const items = listOf(slot);
+        let y;
+        let lineY;
+        let empty = null;
+        if (items.length === 0) {
+          empty = ol.querySelector(":scope > .drop-here, :scope > .program-empty") || ol;
+          const area = empty.getBoundingClientRect();
+          y = area.top;
+          lineY = area.top + area.height / 2;
+        } else if (slot.index < items.length) {
+          const rowBox = rows[items[slot.index].id].row.getBoundingClientRect();
+          y = rowBox.top;
+          lineY = rowBox.top - 1;
+        } else {
+          const rowBox = rows[items[items.length - 1].id].row.getBoundingClientRect();
+          y = rowBox.bottom;
+          lineY = rowBox.bottom + 1;
+        }
+        const foot = slot.endOf && rows[slot.endOf] ? rows[slot.endOf].foot : null;
+        return Object.assign({}, slot, {
+          x: lefts.get(ol),
+          right: box.right,
+          y,
+          lineY,
+          empty,
+          footTop: foot ? foot.getBoundingClientRect().top : null,
+        });
+      });
+    }
+
+    // The slot a drop at the point would use, or null (outside the program,
+    // a full program, or a place where nothing would change).
+    function slotAt(point, source) {
+      if (!inside(point)) return null;
+      if (source.type && full()) return null;
+      const slots = measure(model.dropSlots(current.program, source.id || null)).filter(Boolean);
+      const slot = slots[model.pickSlot(slots, point)];
+      return slot && !slot.noop ? slot : null;
+    }
+
+    function show(slot) {
+      if (over && over.empty) over.empty.classList.remove("is-over");
+      over = slot;
+      if (!slot) {
+        line.hidden = true;
+        return;
+      }
+      if (slot.empty) slot.empty.classList.add("is-over");
+      if (!line.isConnected) doc.body.appendChild(line);
+      line.hidden = false;
+      line.style.width = Math.max(24, Math.round(slot.right - slot.x)) + "px";
+      line.style.transform = "translate(" + Math.round(slot.x) + "px, " + Math.round(slot.lineY - 2) + "px)";
+    }
+
+    // A click on the background of the main program, outside every block
+    // (the old way back to the end, kept for the click-only path).
     scroller.addEventListener("click", (event) => {
-      if (!current.showTargets || event.target.closest("button")) return;
-      choose(model.TOP_TARGET);
+      if (!current.editable || current.readOnly || !current.showTargets) return;
+      if (event.target.closest(".program-row, .insert-row, button")) return;
+      if (model.sameTarget(current.target, model.TOP_TARGET)) return;
+      handlers.onTop();
+    });
+
+    // ----- keyboard -----------------------------------------------------
+
+    scroller.addEventListener("keydown", (event) => {
+      const block = event.target;
+      if (!block.dataset || block.dataset.action !== "block" || !current.editable || current.readOnly) return;
+      const id = block.dataset.nodeId;
+      if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        handlers.onStep(id, event.key === "ArrowUp" ? -1 : 1);
+      } else if ((event.key === "Delete" || event.key === "Backspace") && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        handlers.onRemove(id);
+      }
     });
 
     function reveal(id) {
       if (!rows[id]) return;
       // A block that was just added sits right above the marker of its list.
-      const marker = scroller.querySelector(".target-row.is-active");
+      const marker = scroller.querySelector(".insert-row");
       if (marker && rows[id].row.parentNode === marker.parentNode) revealWithin(scroller, marker);
       revealWithin(scroller, rows[id].anchor);
     }
@@ -7555,7 +8182,7 @@ button.program-block:disabled { cursor: default; }
       if (shown && rows[shown]) revealWithin(scroller, rows[shown].anchor);
     }
 
-    return { element: scroller, render, mark, reveal };
+    return { element: scroller, render, mark, reveal, acceptFrom };
   }
 
   // -------------------------------------------------------------------
@@ -8803,6 +9430,9 @@ button.program-block:disabled { cursor: default; }
     let notes = {};
     let parents = {};
     let cueShown = false;
+    // The status line shows where a keyboard move put a block: the next edit
+    // clears it, so it never stays next to a later change.
+    let movedSaid = false;
 
     const runner = model.createRunner();
 
@@ -8887,9 +9517,27 @@ button.program-block:disabled { cursor: default; }
 
     const palette = ui.editor.createPalette({ onPick: onPick });
     const programView = ui.editor.createProgramView({
-      onMove(id, delta) {
-        edit({ kind: "move", id, delta });
+      onDrop(action) {
+        const result = edit(action);
+        if (result.full) {
+          say(text.program.full(model.MAX_BLOCKS), "info");
+          return false;
+        }
+        if (!result.changed) return false;
+        app.sound.play(RoboRata.sound.soundForEvent("blockAdded"));
+        programView.reveal(result.addedId || action.id);
+        return true;
+      },
+      onFull() {
+        say(text.program.full(model.MAX_BLOCKS), "info");
+      },
+      onStep(id, dir) {
+        const target = model.stepTarget(state.editor.program, id, dir);
+        if (!target || !edit({ kind: "move", id, target }).changed) return;
+        app.sound.play(RoboRata.sound.soundForEvent("blockAdded"));
         programView.reveal(id);
+        say(text.program.moved(lang.blockLabel(lang.findNode(state.editor.program, id).node), codeLineOf(id)), null);
+        movedSaid = true;
       },
       onRemove(id) {
         const before = state;
@@ -8902,17 +9550,16 @@ button.program-block:disabled { cursor: default; }
       onCount(id, count) {
         edit({ kind: "count", id, count });
       },
-      onTarget(target) {
+      onTop() {
         if (status === "running") return;
-        state = model.applyEdit(state, { kind: "target", target }).state;
+        state = { editor: model.selectTarget(state.editor, model.TOP_TARGET), count: state.count };
         renderProgram();
-        // Where is chosen; the next step is what.
-        palette.focusFirst();
       },
       onEmpty() {
         palette.focusFirst();
       },
     });
+    programView.acceptFrom(palette.element);
     const countText = el("p", { class: "program-count", id: "program-count" });
     const restoring = variant.headAction === "restore";
     const clearButton = el("button", {
@@ -9009,6 +9656,7 @@ button.program-block:disabled { cursor: default; }
 
     function say(messageText, tone) {
       cueShown = false;
+      movedSaid = false;
       message.className = "message" + (tone ? " message--" + tone : "");
       message.textContent = messageText || "";
     }
@@ -9037,6 +9685,12 @@ button.program-block:disabled { cursor: default; }
     function markLines(step, crash) {
       codeView.mark(step ? { lineIndexes: model.activeLineIndexes(codeView.lines(), step), crash: Boolean(crash) } : null);
       variant.markLines(step ? { step, crash: Boolean(crash) } : null);
+    }
+
+    // The 1-based code line of a block (its first line).
+    function codeLineOf(id) {
+      const lines = lang.toCode(state.editor.program).lines;
+      return lines.findIndex((codeLine) => codeLine.nodeId === id) + 1;
     }
 
     function clearMarks() {
@@ -9117,6 +9771,7 @@ button.program-block:disabled { cursor: default; }
     // Shows and saves a new state.
     function commit(next, options) {
       hideUndo();
+      if (movedSaid) say("", null);
       if (status === "ended") {
         resetRobot();
         say("", null);
@@ -9433,13 +10088,7 @@ button.program-block:disabled { cursor: default; }
 
     // ----- bench: the program to read ----------------------------------
 
-    const programView = ui.editor.createProgramView({
-      onMove() {},
-      onRemove() {},
-      onCount() {},
-      onTarget() {},
-      onEmpty() {},
-    });
+    const programView = ui.editor.createProgramView({});
     const bench = el(
       "section",
       { class: "bench bench--read" },
