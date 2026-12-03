@@ -840,6 +840,14 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 /* One row per block. The gutter on the left holds the "running" arrow. */
 .program-list { display: flex; flex-direction: column; gap: 2px; }
 .program-scroll > .program-list { padding-left: 14px; }
+/* An editable program has no gutter: its blocks line up with the heading
+ * (the scroller gives 6px back as room for a focus ring) and the running
+ * arrow takes the place of the hidden grip. The space below the last block
+ * is the background that a click sends back to the end of the program. */
+.program-scroll:not(.is-read-only) { margin-left: -6px; padding-left: 6px; }
+.program-scroll:not(.is-read-only) > .program-list { padding-left: 0; padding-bottom: 16px; }
+.program-scroll:not(.is-read-only) > .program-list > .program-row.is-active::before,
+.program-scroll:not(.is-read-only) > .program-list > .program-row.is-crash::before { left: 6px; z-index: 1; --arrow: var(--block-ink); }
 .program-row { --arrow: var(--signal); position: relative; display: flex; align-items: center; gap: 2px; }
 .program-row--container { display: block; }
 .program-block { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 2px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
@@ -851,18 +859,17 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 .program-scroll:not(.is-read-only):not(.is-locked) .cblock-head { cursor: grab; }
 .program-scroll:not(.is-read-only):not(.is-locked) .program-block:hover { filter: brightness(1.1); }
 .program-scroll:not(.is-read-only):not(.is-locked) .stepper { cursor: default; }
-/* The grip: six dots at the left edge of a block that can be dragged. It
- * sits 3px from the edge; the text starts 13px from it. A head takes the
- * room from the gap after its words, so a long head wraps no sooner. */
-.program-block.has-grip { padding-left: 13px; }
-.cblock-face.has-grip { padding-left: 3px; column-gap: 5px; }
+/* The grip: six dots (8 x 16) at the left edge of a block that can be
+ * dragged, 8px from the edge and 8px before the text. A head keeps its 10px
+ * padding and its face adds the rest. */
+.program-block.has-grip { padding-left: 24px; }
+.cblock-face.has-grip { padding-left: 14px; }
 .program-scroll .has-grip { position: relative; }
-.block-grip { position: absolute; left: 3px; top: 50%; width: 6px; height: 14px; margin-top: -7px; color: var(--block-ink); opacity: 0.75; pointer-events: none; }
-.cblock-face > .block-grip { left: -7px; }
+.block-grip { position: absolute; left: 8px; top: 50%; width: 8px; height: 16px; margin-top: -8px; color: var(--block-ink); opacity: 0.75; pointer-events: none; }
+.cblock-face > .block-grip { left: -2px; }
 .is-locked .block-grip { visibility: hidden; }
-.drag-ghost.has-grip { padding-left: 13px; }
-.drag-ghost--container.has-grip { column-gap: 5px; }
-.drag-ghost.has-grip > .block-grip { left: 3px; }
+.drag-ghost.has-grip { padding-left: 24px; }
+.drag-ghost.has-grip > .block-grip { left: 8px; }
 .row-tools { display: flex; flex: none; }
 
 /*
@@ -1291,6 +1298,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
   .program { flex: 1 1 0; min-height: 0; }
   .program-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 2px 4px 0; scrollbar-gutter: stable; }
+  .program-scroll:not(.is-read-only) { padding-left: 6px; }
 
   .code { flex: 1 1 96px; min-height: 96px; }
   .code-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
@@ -6561,14 +6569,14 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     // The grip of a block that can be dragged: six dots, 2 x 3.
     grip: {
       fill: true,
-      viewBox: "0 0 6 14",
+      viewBox: "0 0 8 16",
       shapes: [
-        ["circle", { cx: 1.5, cy: 2, r: 1.4 }],
-        ["circle", { cx: 4.5, cy: 2, r: 1.4 }],
-        ["circle", { cx: 1.5, cy: 7, r: 1.4 }],
-        ["circle", { cx: 4.5, cy: 7, r: 1.4 }],
-        ["circle", { cx: 1.5, cy: 12, r: 1.4 }],
-        ["circle", { cx: 4.5, cy: 12, r: 1.4 }],
+        ["circle", { cx: 2, cy: 2.5, r: 1.75 }],
+        ["circle", { cx: 6, cy: 2.5, r: 1.75 }],
+        ["circle", { cx: 2, cy: 8, r: 1.75 }],
+        ["circle", { cx: 6, cy: 8, r: 1.75 }],
+        ["circle", { cx: 2, cy: 13.5, r: 1.75 }],
+        ["circle", { cx: 6, cy: 13.5, r: 1.75 }],
       ],
     },
     play: { fill: true, shapes: [["polygon", { points: "7,4.5 20,12 7,19.5" }]] },
