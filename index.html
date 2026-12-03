@@ -34,6 +34,12 @@
   --signal-ink: #ffffff;
   --signal-text: #b84306;
   --signal-soft: #ffe8d6;
+  /* "Tyhjennä tiedot" on the map and its red button: --danger-text keeps
+   * 4.5:1 on --paper and --card, --danger-ink on --danger (test/clear-data.test.js). */
+  --danger: #c41e3a;
+  --danger-edge: #7a1020;
+  --danger-ink: #ffffff;
+  --danger-text: #b3192e;
   --ai: #0b7a75;
   --ai-soft: #d9f2ef;
   --ai-text: #07635f;
@@ -136,6 +142,10 @@
     --signal-ink: #1d1206;
     --signal-text: #ff9a57;
     --signal-soft: #3a2416;
+    --danger: #ff7a8a;
+    --danger-edge: #a8283c;
+    --danger-ink: #1f0509;
+    --danger-text: #ff7a8a;
     --ai: #4fd1c5;
     --ai-soft: #15302f;
     --ai-text: #4fd1c5;
@@ -227,6 +237,10 @@
   --signal-ink: #1d1206;
   --signal-text: #ff9a57;
   --signal-soft: #3a2416;
+  --danger: #ff7a8a;
+  --danger-edge: #a8283c;
+  --danger-ink: #1f0509;
+  --danger-text: #ff7a8a;
   --ai: #4fd1c5;
   --ai-soft: #15302f;
   --ai-text: #4fd1c5;
@@ -460,6 +474,32 @@ h1:focus, .hint:focus { outline: none; }
 .btn--primary:hover:not(:disabled) { border-color: var(--signal-deep); filter: brightness(1.07); }
 .btn--primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--signal-deep); }
 
+.btn--danger {
+  background: var(--danger);
+  border-color: var(--danger-edge);
+  color: var(--danger-ink);
+  box-shadow: 0 4px 0 var(--danger-edge);
+}
+.btn--danger:hover:not(:disabled) { border-color: var(--danger-edge); filter: brightness(1.07); }
+.btn--danger:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--danger-edge); }
+
+/* A red action that looks like a text link ("Tyhjennä tiedot" on the map). */
+.link-danger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--danger-text);
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-danger:hover { text-decoration-thickness: 2px; }
+
 .btn--quiet { border-color: transparent; background: transparent; box-shadow: none; }
 .btn--quiet:hover:not(:disabled) { background: var(--code-bg); border-color: transparent; }
 .btn--quiet:active:not(:disabled) { box-shadow: none; }
@@ -599,6 +639,7 @@ h1:focus, .hint:focus { outline: none; }
 .level-tile--extra { border-style: dashed; }
 .extra-title { font-family: var(--label); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-top: 4px; }
 
+.map-foot { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 20px 24px; }
 .map-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .coming { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
@@ -653,7 +694,7 @@ h1:focus, .hint:focus { outline: none; }
 .coming-item--ai .eyebrow { color: var(--ai-text); }
 
 @media (min-width: 1000px) {
-  .map-head, .map-body { padding-inline: 32px; }
+  .map-head, .map-body, .map-foot { padding-inline: 32px; }
   .map-body { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px 44px; align-items: start; }
 }
 
@@ -1277,6 +1318,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 .dialog-title { flex: none; font-size: 2.125rem; font-weight: 800; }
 .dialog-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .dialog-actions { flex: none; display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+/* "Tyhjennetäänkö kaikki tiedot?": a red frame, the red button is "Tyhjennä". */
+.dialog--danger { border-color: var(--danger); }
 
 /* The win overlay: a green band, the three stars on yellow, then what to do next. */
 .dialog--win { padding: 0 0 24px; gap: 0; border-color: var(--leaf-edge); }
@@ -1507,7 +1550,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   .cblock-body { margin-left: 8px; padding-left: 2px; }
   .diploma { padding: 24px 20px 26px; }
   .diploma-name .robot-name-value { font-size: 1.75rem; }
-  .map-head, .map-body { padding-inline: 16px; }
+  .map-head, .map-body, .map-foot { padding-inline: 16px; }
   .world-num { width: 52px; height: 52px; font-size: 2rem; }
   .level-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .dialog-title { font-size: 1.75rem; }
@@ -4492,6 +4535,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * isPersistent() returns false. Unknown or corrupt data is replaced by an
  * empty object; every value read from storage is sanitised.
  *
+ * Start over ("Tyhjennä tiedot" on the map): clearSaved(backend) removes the
+ * saved key and never throws. startOver(backend) clears it and returns a new
+ * store, empty with sound on, as for a brand-new player; with a missing or
+ * blocked backend it still returns a working in-memory store. ui-app.js
+ * (app.startOver) swaps it in for the old store.
+ *
  * Classic script: attaches to globalThis.RoboRata.storage. No DOM.
  */
 (function (root) {
@@ -4575,6 +4624,23 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     } catch (error) {
       return null;
     }
+  }
+
+  // Removes everything saved under KEY. True when it worked.
+  function clearSaved(backend) {
+    if (!backend) return false;
+    try {
+      backend.removeItem(KEY);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // Clears everything saved and returns a fresh store. Never throws.
+  function startOver(backend) {
+    clearSaved(backend);
+    return create(backend);
   }
 
   function create(backend) {
@@ -4722,7 +4788,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     };
   }
 
-  const api = { KEY, VERSION, SWAP_EVERY, MAX_TEXT, ROBOT_MODELS, robotModel, create, browserStorage };
+  const api = { KEY, VERSION, SWAP_EVERY, MAX_TEXT, ROBOT_MODELS, robotModel, create, browserStorage, clearSaved, startOver };
 
   RoboRata.storage = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -4817,6 +4883,15 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       comingTag: "tulossa",
       bonusTag: "bonus",
       bonusFor: "kotona tai jos aikaa jää",
+    },
+
+    // "Tyhjennä tiedot" at the bottom of the map and its confirmation dialog.
+    clearData: {
+      link: "Tyhjennä tiedot",
+      title: "Tyhjennetäänkö kaikki tiedot?",
+      body: "Tähdet, ohjelmat, robotti ja sen nimi poistuvat tältä koneelta. Peli alkaa alusta. Tätä ei voi perua.",
+      cancel: "Peruuta",
+      confirm: "Tyhjennä",
     },
 
     // The sound button on the map and on the play screen.
@@ -6877,16 +6952,27 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
    *   options.host        element that receives the overlay
    *   options.background  element made inert while the dialog is open
    *   options.title       heading text
+   *   options.role        "dialog" (default) or "alertdialog" for a question
+   *                       that needs an answer
    *   options.className   extra class for the dialog box
+   *   options.description text of a first body paragraph that names the
+   *                       dialog's description (aria-describedby)
    *   options.body        array of nodes
-   *   options.actions     [{ id, label, icon, primary, onSelect }]; the dialog
-   *                       closes before onSelect runs
-   *   options.onDismiss   called when the dialog is closed with Escape
+   *   options.actions     [{ id, label, icon, primary, danger, focus,
+   *                       onSelect }]; danger draws the button red; the
+   *                       button with focus (else the primary one, else the
+   *                       first) gets the focus; the dialog closes before
+   *                       onSelect runs
+   *   options.onDismiss   called when the dialog is closed with Escape, or
+   *                       with a click on the backdrop when
+   *                       options.dismissOnBackdrop is set
+   * Closing gives the focus back to the element that had it.
    * Returns { close(), element }.
    */
   function openDialog(options) {
     dialogCount += 1;
     const titleId = "dialog-title-" + dialogCount;
+    const descriptionId = "dialog-description-" + dialogCount;
     const previous = doc.activeElement;
     let open = true;
 
@@ -6905,7 +6991,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         {
           type: "button",
           id: action.id,
-          class: "btn" + (action.primary ? " btn--primary" : ""),
+          class: "btn" + (action.primary ? " btn--primary" : "") + (action.danger ? " btn--danger" : ""),
           onClick() {
             close();
             action.onSelect();
@@ -6920,23 +7006,39 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       "div",
       {
         class: "dialog" + (options.className ? " " + options.className : ""),
-        role: "dialog",
+        role: options.role || "dialog",
         "aria-modal": "true",
         "aria-labelledby": titleId,
+        "aria-describedby": options.description ? descriptionId : null,
       },
       el("h2", { id: titleId, class: "dialog-title", text: options.title }),
       // The body scrolls when the dialog would not fit; the heading and the
       // buttons stay in view.
-      el("div", { class: "dialog-body" }, options.body || []),
+      el(
+        "div",
+        { class: "dialog-body" },
+        options.description ? el("p", { id: descriptionId, text: options.description }) : null,
+        options.body || []
+      ),
       el("div", { class: "dialog-actions" }, buttons)
     );
     const backdrop = el("div", { class: "dialog-backdrop" }, box);
 
+    function dismiss() {
+      close();
+      if (options.onDismiss) options.onDismiss();
+    }
+
+    if (options.dismissOnBackdrop) {
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) dismiss();
+      });
+    }
+
     function onKey(event) {
       if (event.key === "Escape") {
         event.preventDefault();
-        close();
-        if (options.onDismiss) options.onDismiss();
+        dismiss();
         return;
       }
       if (event.key !== "Tab" || buttons.length === 0) return;
@@ -6957,8 +7059,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     if (options.background) options.background.inert = true;
     options.host.appendChild(backdrop);
     doc.addEventListener("keydown", onKey, true);
-    const primary = buttons.filter((button) => button.classList.contains("btn--primary"))[0] || buttons[0];
-    if (primary) primary.focus();
+    const actions = options.actions || [];
+    const wanted =
+      buttons.filter((button, i) => actions[i].focus)[0] ||
+      buttons.filter((button) => button.classList.contains("btn--primary"))[0] ||
+      buttons[0];
+    if (wanted) wanted.focus();
 
     return { close, element: box };
   }
@@ -9324,6 +9430,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * The sound button (app.soundButton) sits at the right end of the top band,
  * in the same place as on the play screen.
  *
+ * At the bottom, below the worlds, a red text link "Tyhjennä tiedot" (a real
+ * button) opens the in-page dialog (ui.dom.openDialog, role alertdialog).
+ * The focus starts on "Peruuta"; Peruuta, Escape and a click on the backdrop
+ * close it and give the focus back to the link. "Tyhjennä" calls
+ * app.startOver(): everything saved is cleared and the start screen opens.
+ * Only the map has this link.
+ *
  * Screen contract (same for every screen): mount(container, app, params)
  * returns { unmount(), focus() }.
  *
@@ -9337,7 +9450,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const levels = RoboRata.levels;
   const text = ui.text;
   const model = ui.model;
-  const { el, icon, starRow } = ui.dom;
+  const { el, icon, starRow, openDialog } = ui.dom;
 
   function mount(container, app, params) {
     const store = app.store;
@@ -9480,6 +9593,47 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         )
       : el("p", { class: "map-done", text: text.map.allDone });
 
+    let dialog = null;
+    const clearButton = el("button", {
+      type: "button",
+      id: "clear-data",
+      class: "link-danger",
+      text: text.clearData.link,
+      onClick() {
+        dialog = openDialog({
+          host: app.overlayRoot,
+          background: app.screenRoot,
+          role: "alertdialog",
+          className: "dialog--danger",
+          title: text.clearData.title,
+          description: text.clearData.body,
+          dismissOnBackdrop: true,
+          actions: [
+            {
+              id: "clear-data-confirm",
+              label: text.clearData.confirm,
+              danger: true,
+              onSelect() {
+                dialog = null;
+                app.startOver();
+              },
+            },
+            {
+              id: "clear-data-cancel",
+              label: text.clearData.cancel,
+              focus: true,
+              onSelect() {
+                dialog = null;
+              },
+            },
+          ],
+          onDismiss() {
+            dialog = null;
+          },
+        });
+      },
+    });
+
     const notice = app.storageNotice();
     const screen = el(
       "div",
@@ -9542,12 +9696,15 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
               )
             : null
         )
-      )
+      ),
+      el("footer", { class: "map-foot" }, clearButton)
     );
     container.appendChild(screen);
 
     return {
-      unmount() {},
+      unmount() {
+        if (dialog) dialog.close();
+      },
       focus() {
         const id = params && params.focusLevelId ? "level-" + params.focusLevelId : params && params.focusId;
         const wanted = id ? root.document.getElementById(id) : null;
@@ -11890,6 +12047,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * the game when the page has loaded.
  *
  *   app.store          the storage wrapper (storage.js)
+ *   app.backend        the browser storage (storage.browserStorage) or null
  *   app.session        settings that live until the page is closed: { fast }
  *   app.show(name, params)   mounts ui.screens[name]
  *   app.openMap(params)      params: { focusLevelId }
@@ -11898,6 +12056,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   app.sound                the sound player (sound.js), on or off as stored
  *   app.soundButton()        the "Äänet" on/off button for the top band of a
  *                            screen (the map and the play screen)
+ *   app.startOver()          clears everything saved and opens the setup screen
  *
  * A screen is { mount(container, app, params) } and returns
  * { unmount(), focus() }. Screens: setup (ui-setup.js), map, play, diploma
@@ -11906,6 +12065,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * add a screen, register ui.screens.<name> in its own file and call
  * app.show("<name>"). Every screen change draws the robot in its stored
  * colour (ui.robot.applyColor), so a colour opened on the last win shows.
+ *
+ * app.startOver() is the confirmed "Tyhjennä tiedot" of the map: it clears
+ * the saved key, swaps in a fresh store (storage.startOver), sets the session
+ * and the sound back to their defaults and shows the setup screen, as for a
+ * brand-new player. Screens read app.store when they mount, so nothing old
+ * is written back. A blocked storage is ignored.
  *
  * Classic script: attaches to globalThis.RoboRata.ui.app. Load it last.
  */
@@ -11920,6 +12085,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
   const app = {
     store: null,
+    backend: null,
     sound: null,
     session: { fast: false },
     appRoot: null,
@@ -11990,11 +12156,21 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       return el("p", { class: "storage-notice", text: text.storageNotice });
     },
 
+    // Forgets everything: the saved key, the store in memory, the session
+    // and the sound setting. Then the start screen, empty. Never throws.
+    startOver() {
+      app.store = RoboRata.storage.startOver(app.backend);
+      app.session = { fast: false };
+      app.sound.setEnabled(app.store.getSound());
+      app.show("setup");
+    },
+
     start() {
       app.appRoot = doc.getElementById("app");
       app.screenRoot = doc.getElementById("screen");
       app.overlayRoot = doc.getElementById("overlay-root");
-      app.store = RoboRata.storage.create(RoboRata.storage.browserStorage());
+      app.backend = RoboRata.storage.browserStorage();
+      app.store = RoboRata.storage.create(app.backend);
       app.sound = RoboRata.sound.player;
       app.sound.setEnabled(app.store.getSound());
       // The first screen keeps the browser's own focus order, so the page
