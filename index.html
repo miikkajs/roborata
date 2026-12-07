@@ -637,6 +637,25 @@ h1:focus, .hint:focus { outline: none; }
 .level-tile.is-next { background: var(--signal-soft); border-color: var(--signal-strong); box-shadow: 0 3px 0 var(--signal-deep); }
 .level-tile.is-next .level-num { color: var(--signal-text); }
 .level-tile--extra { border-style: dashed; }
+/* A locked world (levels.isWorldOpen): grey, the tiles cannot be pressed. */
+.world--locked .world-num { filter: grayscale(1); opacity: 0.55; }
+.world--locked.world--ai, .world--locked.world--bonus { background: transparent; border-color: var(--line); }
+.world--locked .tag--ai { background: var(--muted); }
+.world--locked .world-info h2, .world--locked .world-info p { color: var(--muted); }
+.world--locked .level-tile,
+.world--locked .level-tile:hover,
+.world--locked .level-tile:active {
+  background: var(--card);
+  border-color: var(--line);
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+  cursor: not-allowed;
+  transform: none;
+}
+.world--locked .level-tile .icon { width: 18px; height: 18px; color: var(--muted); }
+.tag--locked { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); }
+.tag--locked .icon { width: 16px; height: 16px; }
 .extra-title { font-family: var(--label); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-top: 4px; }
 
 .map-foot { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 20px 24px; }
@@ -894,7 +913,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 }
 .message:empty { visibility: hidden; }
 .message--info { background: var(--tray); border-left-color: var(--block-action); }
-.message--oops { background: var(--signal-soft); border-left-color: var(--signal); }
 .message--win { background: var(--leaf-soft); border-left-color: var(--leaf); font-weight: 700; }
 
 /* ---------- play: bench ---------- */
@@ -1320,6 +1338,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 .dialog-actions { flex: none; display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
 /* "Tyhjennetäänkö kaikki tiedot?": a red frame, the red button is "Tyhjennä". */
 .dialog--danger { border-color: var(--danger); }
+
+/* An error ("Hups!"): an orange frame, the message and one button. */
+.dialog--notice { border-color: var(--signal); }
+.dialog--notice .dialog-body p { font-size: 1.25rem; line-height: 1.45; }
+.dialog-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 1.4em; font-size: 1.125rem; }
 
 /* The win overlay: a green band, the three stars on yellow, then what to do next. */
 .dialog--win { padding: 0 0 24px; gap: 0; border-color: var(--leaf-edge); }
@@ -2587,6 +2610,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * that node instead (so a capped run has MAX_EVENTS + 1 events).
  *
  * Win rule: the run ended without crash or limit and no stars are left.
+ * A level is solved (evaluateLevel(...).won) when the program wins on every
+ * grid of the level and uses every block type of level.requiredBlocks; a
+ * repeat or if with nothing inside does not count (missingBlocks).
  * (The "predict" mode does not use it: there the question is only where the
  * robot ends, see runToEnd(...).state.)
  *
@@ -2861,15 +2887,49 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     };
   }
 
-  // Runs the program on every grid of a level. The level is won only when the
-  // same program wins on all of them.
-  // Returns { won, results: [{ gridIndex, events, won, crashed, hitLimit, state }] }.
+  // Block types that hold other blocks, and their slots.
+  const CONTAINER_SLOTS = Object.freeze({ repeat: ["body"], if: ["then", "else"] });
+
+  /*
+   * The types of `required` that the program does not use in a way that
+   * counts, in the order of `required`. An action block counts wherever it
+   * is. A repeat or if counts only when something is inside it (an if with
+   * an empty then part and an empty else part does not count).
+   */
+  function missingBlocks(program, required) {
+    const used = {};
+    function visit(list) {
+      (list || []).forEach((node) => {
+        const slots = CONTAINER_SLOTS[node.type];
+        if (!slots) {
+          used[node.type] = true;
+          return;
+        }
+        if (slots.some((slot) => (node[slot] || []).length > 0)) used[node.type] = true;
+        slots.forEach((slot) => visit(node[slot]));
+      });
+    }
+    visit(program);
+    return (required || []).filter((type) => !used[type]);
+  }
+
+  /*
+   * Runs the program on every grid of a level. reached: the same program
+   * wins on every grid. missing: the level's requiredBlocks the program does
+   * not use (missingBlocks). The level is won only when both hold.
+   * Returns { won, reached, missing,
+   *           results: [{ gridIndex, events, won, crashed, hitLimit, state }] }.
+   */
   function evaluateLevel(program, level) {
     const results = level.grids.map((grid, gridIndex) =>
       Object.assign({ gridIndex }, runToEnd(program, grid))
     );
+    const reached = results.length > 0 && results.every((result) => result.won);
+    const missing = missingBlocks(program, level.requiredBlocks);
     return {
-      won: results.length > 0 && results.every((result) => result.won),
+      won: reached && missing.length === 0,
+      reached,
+      missing,
       results,
     };
   }
@@ -2926,6 +2986,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     initialState,
     run,
     runToEnd,
+    missingBlocks,
     evaluateLevel,
     score,
     stars,
@@ -2942,7 +3003,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * World: { number, name, lessons, lessonLabel, description, bonus }
  *   number       1..6
  *   name         Finnish name
- *   lessons      lesson numbers where the world is played ([] = at home)
+ *   lessons      lesson numbers where the world is played ([] = at home).
+ *                A world is open only when one of its lessons is in
+ *                OPEN_LESSONS (see isWorldOpen); the others are locked on
+ *                the map and cannot be played.
  *   lessonLabel  the same as Finnish text
  *   description  one Finnish line
  *   bonus        true for the optional world
@@ -2971,6 +3035,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   allowedBlocks  block types offered in the palette
  *   blockLimit     the "short program" star needs at most this many blocks
  *   solution       reference solution as an AST (see lang.js)
+ *   requiredBlocks optional: block types the program has to use, e.g.
+ *                  ["repeat"]. Reaching the goal without them does not solve
+ *                  the level (engine.evaluateLevel). A repeat or if with
+ *                  nothing inside (then and else both empty) does not count.
+ *                  Worlds 2 and 3 use it, so the pupils practise the new block.
  *
  * Fields of a "predict" level (the pupils read a program and mark the cell
  * where the robot ends; exactly one grid):
@@ -3015,6 +3084,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   hints[2].program  the first lines of the solution; the UI shows them as
  *                  code text
  *
+ * Locking by lesson: OPEN_LESSONS lists the lessons that have been held. A
+ * world is open when its lessons and OPEN_LESSONS share a number
+ * (isWorldOpen); the bonus world has no lessons, so it stays locked.
+ * openingLesson(world) is the first lesson of a world, the one the map names
+ * on a locked world. To open the next lesson, add its number to OPEN_LESSONS.
+ *
  * A level with several grids shows them as "Rata 1", "Rata 2", ... and runs
  * the same program on each of them in order.
  *
@@ -3041,6 +3116,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   }
 
   const MODES = ["build", "predict", "fix", "ai", "text"];
+
+  // The lessons held so far. Worlds of later lessons are locked.
+  const OPEN_LESSONS = [1];
 
   // Block types a pupil may meet in a level: what the palette offers plus
   // what the level's own programs (the fix program, the helper's programs)
@@ -3418,9 +3496,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   // ---------------------------------------------------------------------
   // World 2: Toisto
   //
-  // Every track has a pattern that repeats. A level can still be solved
-  // without repeat, but the short-program star needs it (the tests check
-  // both).
+  // Every track has a pattern that repeats. Every level requires repeat
+  // (requiredBlocks): a list of commands without it reaches the goal but
+  // does not solve the level (the tests check both).
   // ---------------------------------------------------------------------
 
   const WORLD_2 = [
@@ -3440,6 +3518,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 3,
       hints: [
         { text: "Robotti liikkuu seitsemän kertaa eteen. Toista-palikka tekee saman käskyn monta kertaa." },
@@ -3469,6 +3548,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 3,
       hints: [
         { text: "Robotti tekee joka ruudussa saman asian. Se liikkuu yhden ruudun ja ottaa tähden." },
@@ -3500,6 +3580,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 6,
       hints: [
         { text: "Jokainen porras on samanlainen. Mieti ensin, millä käskyillä robotti nousee yhden portaan." },
@@ -3529,6 +3610,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 5,
       hints: [
         { text: "Neliössä on neljä samanlaista sivua. Mieti ensin, mitä robotti tekee yhdellä sivulla." },
@@ -3558,6 +3640,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 7,
       hints: [
         { text: "Alussa sama kuvio toistuu kolme kertaa. Sen jälkeen robotti tekee jotain muuta." },
@@ -3588,6 +3671,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: REPEAT_BLOCKS,
+      requiredBlocks: ["repeat"],
       blockLimit: 5,
       hints: [
         { text: "Radalla on kolme samanlaista sivua. Jokaisella sivulla on kolme tähteä peräkkäin." },
@@ -3635,6 +3719,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 5,
       hints: [
         { text: "Robotti liikkuu kuusi kertaa. Aina kun sen edessä on seinä, se kääntyy oikealle." },
@@ -3671,6 +3756,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 5,
       hints: [
         { text: "Mutka on radoilla eri kohdassa. Siksi robotin pitää itse tutkia, onko edessä seinä." },
@@ -3713,6 +3799,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 5,
       hints: [
         { text: "Radalla 2 robotti törmää heti, jos se liikkuu ensin. Mieti, kumman palikan laitat ensin: jos seinä edessä vai liiku eteen." },
@@ -3749,6 +3836,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 5,
       hints: [
         { text: "Joka kierroksella robotti tekee vain yhden asian. Se joko kääntyy tai liikkuu." },
@@ -3791,6 +3879,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 5,
       hints: [
         { text: "Katso, missä tähdet ovat. Robotti seisoo tähden päällä aina, kun sen edessä on seinä." },
@@ -3836,6 +3925,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         ],
       ],
       allowedBlocks: ALL_BLOCKS,
+      requiredBlocks: ["repeat", "if"],
       blockLimit: 8,
       hints: [
         { text: "Käännä robotti seinän edessä ensin oikealle. Jos edessä on vieläkin seinä, mutka kääntyy vasemmalle." },
@@ -4479,8 +4569,35 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return LEVELS[index + 1];
   }
 
+  function worldOf(numberOrWorld) {
+    return typeof numberOrWorld === "number" ? getWorld(numberOrWorld) : numberOrWorld || null;
+  }
+
+  // True when the world (its number or its metadata) can be played now.
+  function isWorldOpen(numberOrWorld) {
+    const world = worldOf(numberOrWorld);
+    if (!world) return false;
+    return world.lessons.some((lesson) => OPEN_LESSONS.indexOf(lesson) !== -1);
+  }
+
+  // True when the level (its id or the level itself) can be played now.
+  // Unknown ids are not open.
+  function isLevelOpen(idOrLevel) {
+    const level = typeof idOrLevel === "string" ? getLevel(idOrLevel) : idOrLevel || null;
+    return Boolean(level && isWorldOpen(level.world));
+  }
+
+  // The first lesson of a world, or null for a world without lessons (the
+  // bonus world).
+  function openingLesson(numberOrWorld) {
+    const world = worldOf(numberOrWorld);
+    if (!world || world.lessons.length === 0) return null;
+    return Math.min.apply(null, world.lessons);
+  }
+
   const api = {
     MODES: deepFreeze(MODES),
+    OPEN_LESSONS: deepFreeze(OPEN_LESSONS),
     WORLDS,
     LEVELS,
     getLevel,
@@ -4488,6 +4605,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     levelsInWorld,
     nextLevel,
     blocksOf,
+    isWorldOpen,
+    isLevelOpen,
+    openingLesson,
   };
 
   RoboRata.levels = api;
@@ -4864,6 +4984,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       diploma: "Avaa diplomi",
       aiTag: "pelin oma apuri",
       allDone: "Ratkaisit kaikki tasot. Hienoa työtä!",
+      // Every open level is solved, but some worlds are still locked.
+      openDone: "Ratkaisit kaikki avoimet tasot. Hienoa työtä!",
       totalStars(count, max) {
         return "Tähtiä " + count + " / " + max;
       },
@@ -4883,6 +5005,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       comingTag: "tulossa",
       bonusTag: "bonus",
       bonusFor: "kotona tai jos aikaa jää",
+      // A locked world: lesson is its first lesson, or null (the bonus world).
+      lockedTag(lesson) {
+        return lesson ? "Aukeaa tunnilla " + lesson : "Aukeaa myöhemmin";
+      },
+      lockedLevelLabel(number, title, lesson) {
+        return "Taso " + number + ": " + title + ", lukossa. " + (lesson ? "Aukeaa tunnilla " + lesson : "Aukeaa myöhemmin") + ".";
+      },
     },
 
     // "Tyhjennä tiedot" at the bottom of the map and its confirmation dialog.
@@ -4892,6 +5021,13 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       body: "Tähdet, ohjelmat, robotti ja sen nimi poistuvat tältä koneelta. Peli alkaa alusta. Tätä ei voi perua.",
       cancel: "Peruuta",
       confirm: "Tyhjennä",
+    },
+
+    // The error dialog of the play screen (ui.dom.openNotice): the run
+    // failed, Aja could not start, the program is full or the guess missed.
+    notice: {
+      title: "Hups!",
+      ok: "Selvä",
     },
 
     // The sound button on the map and on the play screen.
@@ -5024,6 +5160,28 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       },
       limit: "Huh! Robotti pysähtyi, koska askelia tuli liian monta. Kokeile pienempää lukua toista-palikassa.",
       win: "Robotti keräsi kaikki tähdet!",
+      // Every star was collected, but the level requires blocks
+      // (level.requiredBlocks) that the program does not use, or uses with
+      // nothing inside. types: e.g. ["repeat"] or ["repeat", "if"].
+      // severalGrids: the level has more than one track.
+      missingBlocks(types, severalGrids) {
+        const names = { repeat: "toista-palikkaa", if: "jos-palikkaa" };
+        const list = [].concat(types).map((type) => names[type] || type);
+        const done = severalGrids ? "Robotti keräsi kaikki tähdet joka radalla." : "Robotti keräsi kaikki tähdet.";
+        if (list.length === 1) return done + " Käytä tällä tasolla myös " + list[0] + " ja laita sen sisään palikoita.";
+        const joined = list.slice(0, -1).join(", ") + " ja " + list[list.length - 1];
+        return done + " Käytä tällä tasolla myös " + joined + ". Laita niiden sisään palikoita.";
+      },
+      // Aja was pressed, but the program does not use the level's required
+      // blocks (level.requiredBlocks), or uses them with nothing inside, so
+      // the robot does not start. types: e.g. ["repeat"] or ["repeat", "if"].
+      needBlocks(types) {
+        const names = { repeat: "toista-palikka", if: "jos-palikka" };
+        const list = [].concat(types).map((type) => names[type] || type);
+        if (list.length === 1) return "Lisää ohjelmaan " + list[0] + " ja laita sen sisään palikoita. Sitten voit ajaa.";
+        const joined = list.slice(0, -1).join(", ") + " ja " + list[list.length - 1];
+        return "Lisää ohjelmaan " + joined + ". Laita niiden sisään palikoita. Sitten voit ajaa.";
+      },
       gridPassed(number, next) {
         return "Rata " + number + " onnistui. Nyt robotti ajaa saman ohjelman radalla " + next + ".";
       },
@@ -5131,6 +5289,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       stay: "Jää tälle tasolle",
       toMap: "Karttaan",
       lastLevel: "Tämä oli pelin viimeinen taso.",
+      // The next level is in a locked world. lesson as in map.lockedTag.
+      nextLocked(lesson) {
+        return lesson ? "Seuraava taso aukeaa tunnilla " + lesson + "." : "Seuraava taso aukeaa myöhemmin.";
+      },
       diplomaReady: "Nyt voit avata Robottikoodari-diplomin.",
       diploma: "Avaa diplomi",
     },
@@ -5244,6 +5406,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       placeholder: "Kirjoita tähän, esimerkiksi move()",
       ready: "Kirjoita ohjelma ja paina Aja.",
       empty: "Kirjoita ensimmäinen käsky, esimerkiksi move()",
+      // Aja with no commands (in the error dialog).
+      runEmpty: "Koodissa ei ole vielä käskyjä. Kirjoita ensin käsky, esimerkiksi move().",
       valid: "Robotti osaa kaikki rivit. Paina Aja ja katso, mitä se tekee.",
       invalid(count) {
         return count === 1 ? "Korjaa 1 rivi. Paina sitten Aja." : "Korjaa " + count + " riviä. Paina sitten Aja.";
@@ -5925,6 +6089,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 
   // How one finished run is told to the pupils:
   // { kind: "win" | "crash" | "limit" | "starsLeft", tone: "win" | "oops" | "info", text, short }
+  // (runPlan adds the kind "missingBlocks", see there)
   // short is the first sentence only, for messages that go on.
   function runOutcome(result) {
     if (result.won) return { kind: "win", tone: "win", text: text.run.win, short: text.run.win };
@@ -5938,7 +6103,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   // tracks it names the track; when earlier tracks were won it adds that
   // the same program has to work on every track.
   function failMessage(run, gridCount) {
-    if (gridCount <= 1) return run.outcome.text;
+    if (gridCount <= 1 || run.outcome.kind === "missingBlocks") return run.outcome.text;
     if (run.gridIndex === 0) return text.run.onGrid(1, run.outcome.text);
     return text.run.laterGrid(run.gridIndex + 1, run.outcome.short);
   }
@@ -5947,7 +6112,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
    * What to animate for engine.evaluateLevel(program, level):
    *   { won, runs: [{ gridIndex, steps, outcome }] }
    * Grids are played in order and the plan stops after the first grid that
-   * was not won.
+   * was not won. When every grid was won but the program does not use the
+   * level's required blocks (evaluation.missing), the level is not won and
+   * the last run's outcome is
+   *   { kind: "missingBlocks", tone: "info", text, short }
+   * which names the blocks to use.
    */
   function runPlan(evaluation) {
     const runs = [];
@@ -5960,7 +6129,24 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       });
       if (!result.won) break;
     }
+    const missing = evaluation.missing || [];
+    if (!evaluation.won && evaluation.reached && missing.length > 0 && runs.length > 0) {
+      const message = text.run.missingBlocks(missing, evaluation.results.length > 1);
+      runs[runs.length - 1].outcome = { kind: "missingBlocks", tone: "info", text: message, short: message };
+    }
     return { won: evaluation.won, runs };
+  }
+
+  /*
+   * Why Aja does not start the robot in the build mode, or "": the program
+   * does not use the level's required blocks (engine.missingBlocks; an
+   * empty repeat or if does not count). An empty program gives "" so the
+   * usual empty-program message is shown instead.
+   */
+  function runBlockedText(program, level) {
+    if (!program || program.length === 0) return "";
+    const missing = engine.missingBlocks(program, level.requiredBlocks);
+    return missing.length > 0 ? text.run.needBlocks(missing) : "";
   }
 
   // Indexes of the code lines (lang.toCode(...).lines) to highlight for a step.
@@ -6228,7 +6414,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
    * start. The names are in text.robot.colorNames, the colour values are the
    * tokens --robot-<key> and --robot-<key>-edge in style.css (light and dark).
    * Lesson 1 alone can open the second colour (8 stars = three levels with
-   * three stars in world 1).
+   * three stars in world 1) and the third (world 1 gives at most 24 stars).
+   * The others need worlds that are still locked (levels.OPEN_LESSONS).
    */
   const ROBOT_COLORS = Object.freeze([
     Object.freeze({ key: "orange", stars: 0 }),
@@ -6313,6 +6500,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     runNotes,
     runOutcome,
     failMessage,
+    runBlockedText,
     runPlan,
     activeLineIndexes,
     stepDelay,
@@ -6699,8 +6887,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
 </script>
 <script>
 /*
- * RoboRata DOM helpers: element builders, inline SVG icons, the star row and
- * the in-page dialog. The page never uses alert / confirm / prompt.
+ * RoboRata DOM helpers: element builders, inline SVG icons, the star row,
+ * the in-page dialog and the error dialog built on it (openNotice). The page
+ * never uses alert / confirm / prompt.
  *
  * Classic script: attaches to globalThis.RoboRata.ui.dom. Needs ui-text.js.
  */
@@ -6953,7 +7142,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
    *   options.background  element made inert while the dialog is open
    *   options.title       heading text
    *   options.role        "dialog" (default) or "alertdialog" for a question
-   *                       that needs an answer
+   *                       that needs an answer or an error message
    *   options.className   extra class for the dialog box
    *   options.description text of a first body paragraph that names the
    *                       dialog's description (aria-describedby)
@@ -6966,14 +7155,16 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
    *   options.onDismiss   called when the dialog is closed with Escape, or
    *                       with a click on the backdrop when
    *                       options.dismissOnBackdrop is set
-   * Closing gives the focus back to the element that had it.
+   *   options.returnFocus element that gets the focus when the dialog closes
+   * Closing gives the focus back to options.returnFocus, else to the element
+   * that had it.
    * Returns { close(), element }.
    */
   function openDialog(options) {
     dialogCount += 1;
     const titleId = "dialog-title-" + dialogCount;
     const descriptionId = "dialog-description-" + dialogCount;
-    const previous = doc.activeElement;
+    const previous = options.returnFocus || doc.activeElement;
     let open = true;
 
     function close() {
@@ -7069,7 +7260,50 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return { close, element: box };
   }
 
-  ui.dom = { el, svg, clear, icon, starRow, starPoints, revealWithin, openDialog };
+  let notice = null;
+
+  /*
+   * An error as a dialog: the run failed, Aja could not start, the program is
+   * full or the guess missed. Role alertdialog, the title text.notice.title
+   * and one button, "Selvä"; Escape and a click on the backdrop close it too.
+   * Only one is open at a time: a new one replaces the open one.
+   *   options.host, options.background, options.returnFocus  as in openDialog
+   *   options.message   what happened and what to try
+   *   options.list      lines shown under the message (optional)
+   * Returns { close(), element }.
+   */
+  function openNotice(options) {
+    if (notice) notice.close();
+    const lines = options.list || [];
+    let handle = null;
+    function forget() {
+      if (notice === handle) notice = null;
+    }
+    const opened = openDialog({
+      host: options.host,
+      background: options.background,
+      returnFocus: options.returnFocus,
+      role: "alertdialog",
+      className: "dialog--notice",
+      title: text.notice.title,
+      description: options.message,
+      body: lines.length > 0 ? [el("ul", { class: "dialog-list" }, lines.map((line) => el("li", { text: line })))] : [],
+      dismissOnBackdrop: true,
+      actions: [{ id: "notice-ok", label: text.notice.ok, primary: true, onSelect: forget }],
+      onDismiss: forget,
+    });
+    handle = {
+      close() {
+        opened.close();
+        forget();
+      },
+      element: opened.element,
+    };
+    notice = handle;
+    return handle;
+  }
+
+  ui.dom = { el, svg, clear, icon, starRow, starPoints, revealWithin, openDialog, openNotice };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 </script>
 <script>
@@ -9413,9 +9647,15 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * RoboRata start screen: the world map.
  *
  * Worlds come from levels.WORLDS. A world that has levels is drawn with its
- * level tiles; a world without levels is listed as "tulossa". Nothing is
- * locked: every existing level can be opened at any time. The suggested next
- * level only gets a highlight. A world of "ai" levels (world 5) is drawn in
+ * level tiles; a world without levels is listed as "tulossa". Worlds are
+ * locked by lesson (levels.isWorldOpen, levels.OPEN_LESSONS): an open
+ * world's levels can be opened at any time. A locked world is drawn grey
+ * with the tag "Aukeaa tunnilla N" (its first lesson; the bonus world says
+ * "Aukeaa myöhemmin"), and its tiles are disabled buttons whose label says
+ * they are locked. Stars stored for a locked level still show. The
+ * suggested next level (the "play next" button and the highlight) is always
+ * an open level. app.show sends any other route into a locked level back
+ * to the map. A world of "ai" levels (world 5) is drawn in
  * the teal AI colour. The bonus world (world 6, "Tekstikoodari") is labelled
  * as the bonus for home and for fast pairs. The diploma can be opened from
  * the top band at any time.
@@ -9455,9 +9695,34 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   function mount(container, app, params) {
     const store = app.store;
     const progressOf = (id) => store.getLevel(id);
-    const recommended = model.recommendedLevel(levels.LEVELS, progressOf);
+    const openLevels = levels.LEVELS.filter((level) => levels.isLevelOpen(level));
+    const recommended = model.recommendedLevel(openLevels, progressOf);
     const total = model.progressSummary(levels.LEVELS, progressOf);
     const started = total.solved > 0 || levels.LEVELS.some((level) => store.getLevel(level.id).program);
+
+    // A level of a locked world: a disabled button, so it is skipped by Tab
+    // and cannot be clicked, but its label still tells what it is.
+    function lockedTile(level, lesson) {
+      const progress = progressOf(level.id);
+      return el(
+        "li",
+        null,
+        el(
+          "button",
+          {
+            type: "button",
+            id: "level-" + level.id,
+            class: "level-tile is-locked" + (level.extra ? " level-tile--extra" : ""),
+            disabled: true,
+            "aria-disabled": "true",
+            "aria-label": text.map.lockedLevelLabel(level.number, level.title, lesson),
+          },
+          el("span", { class: "level-num", text: String(level.number) }),
+          el("span", { class: "level-name", text: level.title }),
+          el("span", { class: "level-foot" }, icon("lock"), starRow(progress.stars))
+        )
+      );
+    }
 
     function levelTile(level) {
       const progress = progressOf(level.id);
@@ -9501,13 +9766,22 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       const summary = model.progressSummary(list, progressOf);
       const titleId = "world-" + world.number + "-title";
       const isAi = list.some((level) => level.mode === "ai");
+      const isOpen = levels.isWorldOpen(world);
+      const lesson = levels.openingLesson(world);
+      const tile = isOpen ? levelTile : (level) => lockedTile(level, lesson);
+      // A locked bonus world says only "bonus": "kotona tai jos aikaa jää"
+      // would sit next to "Aukeaa myöhemmin".
       const eyebrow = world.bonus
-        ? text.map.bonusTag + " · " + text.map.bonusFor
+        ? text.map.bonusTag + (isOpen ? " · " + text.map.bonusFor : "")
         : text.map.world(world.number) + " · " + world.lessonLabel;
       return el(
         "section",
         {
-          class: "world world--" + world.number + (isAi ? " world--ai" : "") + (world.bonus ? " world--bonus" : ""),
+          class:
+            "world world--" + world.number +
+            (isAi ? " world--ai" : "") +
+            (world.bonus ? " world--bonus" : "") +
+            (isOpen ? "" : " world--locked"),
           "aria-labelledby": titleId,
         },
         el(
@@ -9521,7 +9795,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
               "span",
               { class: "world-eyebrow" },
               el("span", { class: "eyebrow", text: eyebrow }),
-              isAi ? el("span", { class: "tag tag--ai" }, icon("chat"), el("span", { text: text.map.aiTag })) : null
+              isAi ? el("span", { class: "tag tag--ai" }, icon("chat"), el("span", { text: text.map.aiTag })) : null,
+              isOpen
+                ? null
+                : el("span", { class: "tag tag--locked" }, icon("lock"), el("span", { text: text.map.lockedTag(lesson) }))
             ),
             el("h2", { id: titleId, text: world.name }),
             el("p", { text: world.description })
@@ -9533,11 +9810,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
             el("span", { text: summary.stars + " / " + summary.maxStars })
           )
         ),
-        el("ol", { class: "level-list" }, core.map(levelTile)),
+        el("ol", { class: "level-list" }, core.map(tile)),
         extra.length > 0
           ? [
               el("h3", { class: "extra-title", text: text.map.extrasTitle }),
-              el("ol", { class: "level-list level-list--extra" }, extra.map(levelTile)),
+              el("ol", { class: "level-list level-list--extra" }, extra.map(tile)),
             ]
           : null
       );
@@ -9591,7 +9868,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
           ),
           icon("next")
         )
-      : el("p", { class: "map-done", text: text.map.allDone });
+      : el("p", {
+          class: "map-done",
+          text: openLevels.length < levels.LEVELS.length ? text.map.openDone : text.map.allDone,
+        });
 
     let dialog = null;
     const clearButton = el("button", {
@@ -9708,7 +9988,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       focus() {
         const id = params && params.focusLevelId ? "level-" + params.focusLevelId : params && params.focusId;
         const wanted = id ? root.document.getElementById(id) : null;
-        (wanted || title).focus();
+        // A locked tile is disabled and cannot take the focus.
+        (wanted && !wanted.disabled ? wanted : title).focus();
       },
     };
   }
@@ -9743,6 +10024,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * To add a mode, register ui.modes.<name> in its own file and reuse the
  * parts in ui-board.js, ui-editor.js and ui-panels.js (ui-mode-predict.js,
  * ui-mode-fix.js, ui-mode-ai.js and ui-mode-text.js are examples).
+ *
+ * The win overlay offers the next level only when it is open
+ * (levels.isLevelOpen); otherwise it says when the next level opens.
  *
  * After the level of model.diplomaLevel (the last core level of world 5) the
  * win overlay offers the diploma first. When the win opens a new robot
@@ -9821,7 +10105,9 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     }
 
     function showWin(score, info, rule, swapDue, opened) {
-      const next = levels.nextLevel(level.id);
+      // The next level only when it can be played now (levels.isLevelOpen).
+      const following = levels.nextLevel(level.id);
+      const next = following && levels.isLevelOpen(following) ? following : null;
       const diplomaLevel = model.diplomaLevel(levels.LEVELS);
       const offerDiploma = Boolean(diplomaLevel && diplomaLevel.id === level.id && ui.screens.diploma);
       const rows = model.starBreakdown(score, info, rule);
@@ -9860,7 +10146,12 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
             )
           : null,
         offerDiploma ? el("p", { class: "win-last", text: text.win.diplomaReady }) : null,
-        next || offerDiploma ? null : el("p", { class: "win-last", text: text.win.lastLevel }),
+        next || offerDiploma
+          ? null
+          : el("p", {
+              class: "win-last",
+              text: following ? text.win.nextLocked(levels.openingLesson(following.world)) : text.win.lastLevel,
+            }),
       ];
 
       const stay = {
@@ -10036,7 +10327,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   benchTop         an element at the top of the bench (the ai panel)
  *   locked(state)    true: the program is shown read-only, no palette
  *   hideProgram(state)  true: the program part is hidden
- *   canRun(state)    "" or the message to show instead of running
+ *   canRun(state)    "", or the message to show instead of running: a text
+ *                    or { text, list } (list: lines under the text)
  *   onRun(plan)      a run starts; plan.won says how it will end
  *   failText(run)    the message after a failed run, or null for the usual
  *   bind(api)        gets { setState(next, options), getState(), say(text,
@@ -10046,7 +10338,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * Options of the text mode (ui-mode-text.js, world 6):
  *   programTitle     heading of the program part ("Ohjelma")
  *   benchClass       class of the bench (default "bench--ai" with a benchTop)
- *   runDisabled(state)  true: the run button is disabled (not a valid program)
  *   sidePanel        an element shown in the side column instead of the code
  *                    view and the dictionary
  *   markLines(mark)  the running or crashed line: { step, crash } or null
@@ -10056,6 +10347,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *
  * A run that ends a short cue (e.g. "Tässä ei ole tähteä.") clears the cue
  * at the next step, so it never stays over later blocks.
+ *
+ * Errors open a dialog (ui.dom.openNotice), not a line under the board: a
+ * failed run, a blocked or empty Aja and a full program. The status line is
+ * then empty, so a screen reader hears the message once. Neutral notes (a
+ * moved block, a passed track, a stop, the cues of a run) stay in the line.
  *
  * Classic script: registers globalThis.RoboRata.ui.modes.build and
  * globalThis.RoboRata.ui.editorMode.
@@ -10096,7 +10392,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         codeEmpty: always(""),
         programTitle: text.program.title,
         benchClass: "",
-        runDisabled: always(false),
         sidePanel: null,
         markLines() {},
         onSync() {},
@@ -10115,6 +10410,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     // The status line shows where a keyboard move put a block: the next edit
     // clears it, so it never stays next to a later change.
     let movedSaid = false;
+    // The open error dialog, closed when the pupils leave the level.
+    let notice = null;
 
     const runner = model.createRunner();
 
@@ -10203,7 +10500,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       onDrop(action) {
         const result = edit(action);
         if (result.full) {
-          say(text.program.full(model.MAX_BLOCKS), "info");
+          showError(text.program.full(model.MAX_BLOCKS));
           return false;
         }
         if (!result.changed) return false;
@@ -10212,7 +10509,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         return true;
       },
       onFull() {
-        say(text.program.full(model.MAX_BLOCKS), "info");
+        showError(text.program.full(model.MAX_BLOCKS));
       },
       onStep(id, dir) {
         const target = model.stepTarget(state.editor.program, id, dir);
@@ -10344,6 +10641,20 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       message.textContent = messageText || "";
     }
 
+    // messageIn: a text or { text, list }. focusAfter: the element that
+    // gets the focus back (default: the one that has it now).
+    function showError(messageIn, focusAfter) {
+      const content = typeof messageIn === "string" ? { text: messageIn, list: [] } : messageIn;
+      say("", null);
+      notice = ui.dom.openNotice({
+        host: app.overlayRoot,
+        background: app.screenRoot,
+        returnFocus: focusAfter,
+        message: content.text,
+        list: content.list,
+      });
+    }
+
     function showGrid(index) {
       boards.forEach((board, i) => {
         board.element.hidden = i !== index;
@@ -10401,7 +10712,6 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       programPart.hidden = variant.hideProgram(state);
       clearButton.hidden = locked;
       clearButton.disabled = running || (restoring ? state.count.edits === 0 : state.editor.program.length === 0);
-      runButton.disabled = !running && Boolean(variant.runDisabled(state));
       hints.setEditable(!running);
       tabButtons.forEach((tab) => {
         tab.disabled = running;
@@ -10481,7 +10791,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       if (status === "running") return;
       const result = edit({ kind: "add", type });
       if (result.full) {
-        say(text.program.full(model.MAX_BLOCKS), "info");
+        showError(text.program.full(model.MAX_BLOCKS));
         return;
       }
       if (result.changed) {
@@ -10524,12 +10834,15 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     function finish(run, plan) {
       status = "ended";
       const last = run.steps[run.steps.length - 1];
+      let failed = null;
       if (plan.won) {
         clearMarks();
         setPassed(boards.length);
         say(run.outcome.text, "win");
       } else {
         const outcome = run.outcome;
+        // Every track was won; only the required blocks are missing.
+        if (outcome.kind === "missingBlocks") setPassed(boards.length);
         if (outcome.kind === "crash" && last) {
           // The round and the branch stay visible: they tell where it went wrong.
           programView.mark({ crashId: last.nodeId, notes });
@@ -10537,9 +10850,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         } else {
           clearMarks();
         }
-        say(variant.failText(run) || model.failMessage(run, boards.length), outcome.tone);
+        failed = variant.failText(run) || model.failMessage(run, boards.length);
       }
       renderProgram();
+      // After the program is drawn, so nothing takes the focus from the dialog.
+      if (failed) showError(failed, runButton);
       if (plan.won) {
         ctx.complete(Object.assign(variant.info(state), { maxHintTier: hints.tier() }));
       }
@@ -10555,11 +10870,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       }
       const blocked = variant.canRun(state);
       if (blocked) {
-        say(blocked, "info");
+        showError(blocked, runButton);
         return;
       }
       if (state.editor.program.length === 0) {
-        say(text.run.empty, "info");
+        showError(text.run.empty, runButton);
         return;
       }
       hideUndo();
@@ -10629,6 +10944,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return {
       unmount() {
         runner.stop();
+        if (notice) notice.close();
       },
     };
   }
@@ -10650,6 +10966,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         return text.program.count(lang.countBlocks(state.editor.program), level.blockLimit);
       },
       headAction: "clear",
+      // The robot does not start until the program uses the level's required
+      // blocks; the run's own missingBlocks message stays as a fallback.
+      canRun(state) {
+        return model.runBlockedText(state.editor.program, level);
+      },
       readyText(state) {
         return state.editor.program.length === 0 ? text.run.ready : "";
       },
@@ -10682,8 +11003,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *   3. press "Tarkista": the program runs with the normal step animation and
  *      highlights, so the run itself shows what happened
  *   4. the robot ends in the marked cell: the level is won. Otherwise a kind
- *      message tells the way from the mark to the robot and asks them to read
- *      the code again and try once more.
+ *      message in a dialog (ui.dom.openNotice) tells the way from the mark to
+ *      the robot and asks them to read the code again and try once more.
+ *      "Tarkista" without a guess opens the same dialog; the status line is
+ *      then empty, so a screen reader hears the message once.
  * The program may crash or leave stars on purpose. Only the end cell counts.
  *
  * State kept here (all of it lives for one visit to the level):
@@ -10719,6 +11042,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     let status = "idle";
     let notes = {};
     let cueShown = false;
+    // The open error dialog, closed when the pupils leave the level.
+    let notice = null;
     const parents = model.parentMap(program);
     const runner = model.createRunner();
 
@@ -10848,6 +11173,16 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       message.textContent = messageText || "";
     }
 
+    function showError(messageText) {
+      say("", null);
+      notice = ui.dom.openNotice({
+        host: app.overlayRoot,
+        background: app.screenRoot,
+        returnFocus: checkButton,
+        message: messageText,
+      });
+    }
+
     function clearMarks() {
       notes = {};
       programView.mark({});
@@ -10900,7 +11235,8 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         clearMarks();
       }
       syncControls();
-      say(feedback.text, feedback.tone);
+      if (feedback.hit) say(feedback.text, feedback.tone);
+      else showError(feedback.text);
       app.sound.play(RoboRata.sound.soundForEvent(feedback.hit ? "predictCorrect" : "predictNotYet"));
       if (feedback.hit) ctx.complete({ checks, maxHintTier: hints.tier() });
     }
@@ -10914,7 +11250,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         return;
       }
       if (!guess) {
-        say(text.predict.noGuess, "info");
+        showError(text.predict.noGuess);
         return;
       }
       resetRobot();
@@ -10960,6 +11296,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
     return {
       unmount() {
         runner.stop();
+        if (notice) notice.close();
       },
     };
   }
@@ -11349,9 +11686,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *     field: text and blocks are the same thing
  *   - in the side column the hints and a word list ("Sanakirja") that shows
  *     exactly how every command is written
- * "Aja" works only for a valid, non-empty program. During a run the running
- * line is highlighted in the code field, like the code view of the other
- * modes (and the block that runs in the block view).
+ * "Aja" runs only a valid, non-empty program. Otherwise it opens the error
+ * dialog (variant.canRun): the problems with their line numbers, or "write
+ * a command first". During a run the running line is highlighted in the code
+ * field, like the code view of the other modes (and the block that runs in
+ * the block view).
  *
  * Stars: solved / short program (blocks at most level.blockLimit, as in the
  * build mode) / no hint past tier 1. The typed text is saved per level
@@ -11664,8 +12003,18 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
         hideProgram(state) {
           return !parsed.ok || state.editor.program.length === 0;
         },
-        runDisabled() {
-          return !parsed.ok || parsed.program.length === 0;
+        canRun() {
+          if (!parsed.ok) {
+            // Problems still waiting for PROBLEM_DELAY_MS are marked now too.
+            // Only then: redrawing the list that is already shown would make
+            // the live region say it again next to the dialog.
+            if (problemTimer !== null) showProblemsNow();
+            return {
+              text: text.textMode.fixFirst,
+              list: parsed.problems.map((problem) => text.textMode.problem(problem.line, problem.message)),
+            };
+          }
+          return parsed.program.length === 0 ? text.textMode.runEmpty : "";
         },
         programTitle: text.textMode.blocksTitle,
         benchClass: "bench--text",
@@ -12066,6 +12415,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  * app.show("<name>"). Every screen change draws the robot in its stored
  * colour (ui.robot.applyColor), so a colour opened on the last win shows.
  *
+ * Locked worlds (levels.isLevelOpen): show("play") for a level that is not
+ * open, or not known, shows the map instead. Every route into a level goes
+ * through here (the map, the "next level" button, app.openLevel).
+ *
  * app.startOver() is the confirmed "Tyhjennä tiedot" of the map: it clears
  * the saved key, swaps in a fresh store (storage.startOver), sets the session
  * and the sound back to their defaults and shows the setup screen, as for a
@@ -12097,6 +12450,11 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
       // Nothing comes before the robot is chosen and named.
       if (name !== "setup" && app.needsSetup()) {
         name = "setup";
+        params = {};
+      }
+      // A level of a locked world is never played: back to the map.
+      if (name === "play" && !(params && RoboRata.levels.isLevelOpen(params.level || params.levelId))) {
+        name = "map";
         params = {};
       }
       if (app.current) app.current.unmount();
