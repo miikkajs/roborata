@@ -3086,7 +3086,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
  *
  * Locking by lesson: OPEN_LESSONS lists the lessons that have been held. A
  * world is open when its lessons and OPEN_LESSONS share a number
- * (isWorldOpen); the bonus world has no lessons, so it stays locked.
+ * (isWorldOpen); the bonus world has no lessons, so OPEN_BONUS opens it.
  * openingLesson(world) is the first lesson of a world, the one the map names
  * on a locked world. To open the next lesson, add its number to OPEN_LESSONS.
  *
@@ -3118,7 +3118,10 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const MODES = ["build", "predict", "fix", "ai", "text"];
 
   // The lessons held so far. Worlds of later lessons are locked.
-  const OPEN_LESSONS = [1, 2];
+  const OPEN_LESSONS = [1, 2, 3];
+
+  // True when the bonus world (no lessons) is open too.
+  const OPEN_BONUS = true;
 
   // Block types a pupil may meet in a level: what the palette offers plus
   // what the level's own programs (the fix program, the helper's programs)
@@ -4577,6 +4580,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   function isWorldOpen(numberOrWorld) {
     const world = worldOf(numberOrWorld);
     if (!world) return false;
+    if (world.bonus && OPEN_BONUS) return true;
     return world.lessons.some((lesson) => OPEN_LESSONS.indexOf(lesson) !== -1);
   }
 
@@ -4598,6 +4602,7 @@ p.task { font-family: var(--display); font-size: 1.125rem; font-weight: 800; lin
   const api = {
     MODES: deepFreeze(MODES),
     OPEN_LESSONS: deepFreeze(OPEN_LESSONS),
+    OPEN_BONUS,
     WORLDS,
     LEVELS,
     getLevel,
