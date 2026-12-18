@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Robottikoodarit</title>
+<style>
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: #10152e;
+  color: #f2faff;
+  font: 600 clamp(16px, 2vw, 21px) system-ui, sans-serif;
+}
+main { width: min(94vw, 1100px, max(520px, (100svh - 155px) * 16 / 9)) }
+header { display: flex; align-items: center; gap: .8em; margin: 14px 0; flex-wrap: wrap }
+h1 { margin: 0 auto 0 0; font-size: 1.55em; letter-spacing: -.04em }
+output { color: #ffda65; font-variant-numeric: tabular-nums }
+button {
+  background: #2e3962;
+  color: inherit;
+  font: inherit;
+  border: none;
+  padding: .5em 1em;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.25) }
+section { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 3px #495988 }
+canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; image-rendering: pixelated }
+#result:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: #10152edb;
+}
+h2 { margin: 0 0 .5em }
+#again { background: #ffbd52; color: #10152e }
+p { text-align: center; color: #c4d6ff; margin: 16px 0 }
+</style>
+<main>
+  <header>
+    <h1></h1>
+    <output></output>
+    <button id="restart">↻ Alusta</button>
+  </header>
+  <section>
+    <canvas width="960" height="540" aria-describedby="help"></canvas>
+    <div id="result" hidden>
+      <h2 role="status"></h2>
+      <button id="again">Pelaa uudelleen</button>
+    </div>
+  </section>
+  <p id="help"></p>
+</main>
+<script>
+// Vaihda tästä pelin nimi, ohje ja säännöt.
+const game = {
+  title: "Tähtijahti",
+  help: "Kerää kaikki tähdet! Liiku nuolinäppäimillä tai napauta pelialuetta.",
+
+  // create = luo uusi kierros
+  create() {
+    return {
+      player: { x: 480, y: 270 },
+      stars: [
+        { x: 145, y: 160 }, { x: 385, y: 85 }, { x: 780, y: 195 },
+        { x: 650, y: 410 }, { x: 260, y: 370 }
+      ],
+      score: 0,
+      time: 0,
+      result: ""
+    }
+  },
+
+  status(state) {
+    return "Tähtiä " + state.score + " / " + (state.score + state.stars.length)
+  },
+
+  // update = päivitä peliä. dt on kulunut aika sekunteina.
+  update(state, input, dt) {
+    state.time += dt
+    move(state.player, input, 320 * dt)
+
+    // for = käy läpi, if = jos
+    for (const star of state.stars) {
+      if (distance(state.player, star) < 44) {
+        state.score++
+        state.stars = state.stars.filter(item => item !== star)
+      }
+    }
+    if (state.stars.length === 0) state.result = "Löysit kaikki tähdet!"
+  }
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
+function move(player, { keys, target }, step) {
+  const dx = target ? target.x - player.x : keys.has("ArrowRight") - keys.has("ArrowLeft")
+  const dy = target ? target.y - player.y : keys.has("ArrowDown") - keys.has("ArrowUp")
+  const length = Math.hypot(dx, dy)
+  if (!length) return
+  const scale = target ? Math.min(1, step / length) : step / length
+  player.x = Math.max(32, Math.min(928, player.x + dx * scale))
+  player.y = Math.max(36, Math.min(504, player.y + dy * scale))
+}
+</script>
+<script>
+// draw = piirrä. Yksi kuvapiste on 4 × 4 pelialueen pistettä.
+const palette = {
+  X: "#181945", W: "#fffbea", B: "#8bcffa", C: "#43f8ee",
+  O: "#ff7944", Y: "#ffdb45", D: "#344476"
+}
+
+const robot = [
+  ".......YY......",
+  ".......OO......",
+  ".......X.......",
+  "...XXXXXXXXX...",
+  "..XWWWWWWWWWX..",
+  ".XWWBBBBBBBWWX.",
+  "XXWBXXXXXXXBWXX",
+  "XOBXXCXXXCXXBOX",
+  "XOBXXCXXXCXXBOX",
+  "XXBBXXXXXXXBBXX",
+  "..XBBBBBBBBBX..",
+  "...XOOOOOOOX...",
+  "..BWXWWYWWXWB..",
+  "..BBXBBBBBXBB..",
+  ".....XXXXX.....",
+  ".....OY.YO.....",
+  "......W.W......"
+]
+const star = [
+  "......X......",
+  ".....XYX.....",
+  ".....XWX.....",
+  "....XWWYX....",
+  "XXXXWWYYYXXXX",
+  "XWWYYYYYYYYYX",
+  ".XOYYYYYYYOX.",
+  "..XOYYYYYOX..",
+  "...XYYYYYX...",
+  "..XYYYOYYYX..",
+  "..XYOX.XOYX..",
+  "..XOX...XOX..",
+  "..XX.....XX.."
+]
+
+function sprite(c, rows, x, y) {
+  const left = Math.round(x / 4) - Math.floor(rows[0].length / 2)
+  const top = Math.round(y / 4) - Math.floor(rows.length / 2)
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === ".") continue
+      c.fillStyle = palette[row[i]]
+      c.fillRect(left + i, top + j, 1, 1)
+    }
+  })
+}
+
+// Piirrä talvimaisema vain kerran.
+function landscape() {
+  const layer = document.createElement("canvas")
+  layer.width = 240
+  layer.height = 135
+  const c = layer.getContext("2d")
+  const sky = c.createLinearGradient(0, 0, 0, 110)
+  sky.addColorStop(0, "#191748")
+  sky.addColorStop(.6, "#5056aa")
+  sky.addColorStop(1, "#fa9dae")
+  c.fillStyle = sky
+  c.fillRect(0, 0, 240, 135)
+  for (let x = 0; x < 240; x++) {
+    const y = Math.round(32 + 11 * Math.sin(x / 28) + 4 * Math.sin(x / 13))
+    const light = c.createLinearGradient(0, y - 32, 0, y + 3)
+    light.addColorStop(0, "#51ffde00")
+    light.addColorStop(.85, "#51ffde88")
+    light.addColorStop(1, "#51ffde00")
+    c.fillStyle = light
+    c.fillRect(x, y - 32, 1, 35)
+  }
+  c.fillStyle = "#fff6ce"
+  for (let y = -10; y <= 10; y++) {
+    const w = Math.round(Math.sqrt(105 - y * y))
+    c.fillRect(211 - w, 20 + y, w * 2, 1)
+  }
+  for (const [peak, top] of [[12,63],[76,77],[152,56],[224,71]]) {
+    for (let y = top; y < 130; y++) {
+      const w = Math.floor((y - top) * 1.3)
+      const snow = y < top + 13
+      c.fillStyle = snow ? "#c9dbff" : "#6468b6"
+      c.fillRect(peak - w, y, w, 1)
+      c.fillStyle = snow ? "#909fe6" : "#434b96"
+      c.fillRect(peak, y, w, 1)
+    }
+  }
+  for (let x = 0; x < 240; x++) {
+    const y = Math.round(116 + 5 * Math.sin(x / 18))
+    c.fillStyle = "#adcafa"
+    c.fillRect(x, y, 1, 30)
+    c.fillStyle = "#e0f5ff"
+    c.fillRect(x, y, 1, 2)
+  }
+  for (const x of [3,20,37,48,105,117,127,185,194,216,231,241]) {
+    const size = 5 + (x * 7) % 9
+    for (let tier = 0; tier < 3; tier++) {
+      for (let i = 0; i <= size + tier; i++) {
+        c.fillStyle = i < 3 ? "#cdf3ff" : "#20285d"
+        c.fillRect(x - i, 122 - size * 4 + tier * size + i * 2, i * 2 + 1, 2)
+      }
+    }
+  }
+  return layer
+}
+
+const background = landscape()
+function draw(c, state) {
+  c.save()
+  c.scale(4, 4)
+  c.drawImage(background, 0, 0)
+  c.fillStyle = "#ffffff99"
+  for (let i = 0; i < 85; i++) {
+    c.fillRect((i * 73) % 240, Math.floor((i * i + state.time * (3 + i % 5)) % 135), 1, 1)
+  }
+  for (const item of state.stars) sprite(c, star, item.x, item.y)
+  sprite(c, robot, state.player.x, state.player.y + 3 * Math.sin(state.time * 4))
+  c.restore()
+}
+</script>
+<script>
+const canvas = document.querySelector("canvas")
+const ctx = canvas.getContext("2d")
+const statusText = document.querySelector("output")
+const result = document.querySelector("#result")
+const again = document.querySelector("#again")
+const input = { keys: new Set(), target: null }
+let state
+let last
+let elapsed
+
+document.title = document.querySelector("h1").textContent = game.title
+document.querySelector("#help").textContent = game.help
+
+function release() {
+  input.keys.clear()
+  input.target = null
+}
+
+function restart() {
+  release()
+  state = game.create()
+  result.hidden = true
+  last = performance.now()
+  elapsed = 0
+}
+
+document.querySelector("#restart").onclick = again.onclick = restart
+window.addEventListener("blur", release)
+window.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || state.result) return
+  if (event.key.startsWith("Arrow")) event.preventDefault()
+  input.keys.add(event.key)
+  input.target = null
+})
+window.addEventListener("keyup", event => input.keys.delete(event.key))
+
+function aim(event) {
+  const rect = canvas.getBoundingClientRect()
+  input.target = {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
+  }
+}
+canvas.onpointerdown = event => {
+  canvas.setPointerCapture(event.pointerId)
+  aim(event)
+}
+canvas.onpointermove = event => {
+  if (canvas.hasPointerCapture(event.pointerId)) aim(event)
+}
+
+// Säännöt päivittyvät tasavälein näytön nopeudesta riippumatta.
+const step = 1 / 60
+function frame(now) {
+  elapsed += Math.max(0, Math.min((now - last) / 1000, 0.1))
+  last = now
+  while (elapsed >= step && !state.result) {
+    game.update(state, input, step)
+    elapsed -= step
+  }
+  draw(ctx, state)
+  const text = game.status(state)
+  if (statusText.textContent !== text) statusText.textContent = text
+  if (state.result && result.hidden) {
+    result.querySelector("h2").textContent = state.result
+    result.hidden = false
+    again.focus({ preventScroll: true })
+  }
+  requestAnimationFrame(frame)
+}
+
+restart()
+requestAnimationFrame(frame)
+</script>
+</html>
